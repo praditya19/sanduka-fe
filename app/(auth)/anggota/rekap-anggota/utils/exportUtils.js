@@ -186,7 +186,7 @@ export const handlePrintLogic = async (
 export const handlePrintSingle = async (
   member,
   selectedBulan,
-  selectedTahun
+  selectedTahun,
 ) => {
   try {
     if (!member) {
@@ -241,8 +241,8 @@ export const handlePrintSingle = async (
                       .map(
                         (d) =>
                           `<div>${d.namaSumbangan}: Rp ${parseInt(
-                            d.jumlah || 0
-                          ).toLocaleString("id-ID")}</div>`
+                            d.jumlah || 0,
+                          ).toLocaleString("id-ID")}</div>`,
                       )
                       .join("")
                   : `Rp ${parseInt(member.sumbangan || 0).toLocaleString("id-ID")}`
@@ -252,7 +252,7 @@ export const handlePrintSingle = async (
             <hr/>
 
             <div class="row"><strong>Total: Rp ${parseInt(
-              member.totalIuran || 0
+              member.totalIuran || 0,
             ).toLocaleString("id-ID")}</strong></div>
           </div>
         </body>
@@ -300,9 +300,11 @@ export const exportToExcelLogic = async (
       );
     if (namaAnggotaInput)
       filteredData = filteredData.filter((item) =>
-        item.namaAnggota
-          ?.toLowerCase()
-          .includes(namaAnggotaInput.toLowerCase()),
+        [item.namaAnggota, item.npaPgri, item.nomorRekening].some((value) =>
+          String(value || "")
+            .toLowerCase()
+            .includes(namaAnggotaInput.trim().toLowerCase()),
+        ),
       );
 
     const monthNames = [

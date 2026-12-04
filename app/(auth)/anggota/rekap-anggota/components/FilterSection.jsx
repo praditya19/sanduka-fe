@@ -24,7 +24,7 @@ const FilterSection = ({
   filteredUnitKerja,
   namaAnggotaInput,
   handleNamaAnggotaInputChange,
-  handleSearchClick
+  handleSearchClick,
 }) => {
   return (
     <div className="flex flex-col md:flex-row gap-4 mb-6">
@@ -92,9 +92,7 @@ const FilterSection = ({
                 <Input
                   type="text"
                   value={searchUnitKerja}
-                  onChange={(e) =>
-                    handleUnitKerjaSearch(e.target.value)
-                  }
+                  onChange={(e) => handleUnitKerjaSearch(e.target.value)}
                   className="block w-full px-4 py-2 border border-gray-300 rounded-md focus:ring focus:ring-blue-200 focus:outline-none transition duration-150 ease-in-out mt-1"
                   placeholder="Cari Unit Kerja..."
                   autoFocus
@@ -127,7 +125,7 @@ const FilterSection = ({
             value={namaAnggotaInput}
             onChange={handleNamaAnggotaInputChange}
             className="block w-full rounded-md border-gray-300 shadow-sm focus:border-teal-500 focus:ring-teal-500 sm:text-sm p-2 border pr-10"
-            placeholder="Nama anggota..."
+            placeholder="Nama, NPA, atau nomor rekening..."
           />
           <button
             onClick={handleSearchClick}

@@ -48,6 +48,20 @@ const getMemberSelectionKey = (member) =>
     member.namaAnggota || "",
   ].join("|");
 
+const matchesMemberSearch = (member, query) => {
+  const normalizedQuery = String(query || "")
+    .trim()
+    .toLowerCase();
+  if (!normalizedQuery) return true;
+
+  return [member.namaAnggota, member.npaPgri, member.nomorRekening].some(
+    (value) =>
+      String(value || "")
+        .toLowerCase()
+        .includes(normalizedQuery),
+  );
+};
+
 const RESET_OPTIONS = [
   { label: "DERAP", value: "derap" },
   { label: "KALENDER", value: "kalender" },
@@ -319,7 +333,6 @@ function RekapAnggota() {
     [allMembersForReset, selectedMemberKeys],
   );
 
-
   const stats = useMemo(() => {
     const initial = {
       pgri: 0,
@@ -410,108 +423,111 @@ function RekapAnggota() {
     namaAnggotaInputRef.current = namaAnggotaInput;
   }, [namaAnggotaInput]);
 
-  const fetchInitialData = useCallback(async (preserveFilters = false) => {
-    // Beri jeda singkat untuk memastikan session/token di browser benar-benar siap
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  const fetchInitialData = useCallback(
+    async (preserveFilters = false) => {
+      // Beri jeda singkat untuk memastikan session/token di browser benar-benar siap
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
-    const currentToken = token || sessionStorage.getItem("authToken");
-    if (!currentToken && !sessionStorage.getItem("role")) return;
+      const currentToken = token || sessionStorage.getItem("authToken");
+      if (!currentToken && !sessionStorage.getItem("role")) return;
 
-    setLoading(true);
-    try {
-      const storedRole = sessionStorage.getItem("role");
-      const storedCabang = sessionStorage.getItem("cabang");
-
-      let response;
-      // Kembalikan: Hanya ADMIN yang dibatasi cabangnya secara otomatis
-      // SUPERADMIN tetap melihat semua data secara default ("")
-      if (storedRole === "ADMIN" && storedCabang) {
-        setIsAdmin(true);
-        if (!preserveFilters) {
-          setSelectedCabang(storedCabang);
-        }
-        response = await GlobalApi.getNominalAggregatedData(storedCabang);
-      } else {
-        setIsAdmin(storedRole === "ADMIN");
-        if (!preserveFilters) {
-          setSelectedCabang("");
-        }
-        response = await GlobalApi.getNominalAggregatedData("");
-      }
-
-      const apiData = Array.isArray(response) ? response : response?.data || [];
-
-      // 1. Ambil data file (Daspen prov) lebih awal agar bisa disinkronkan
-      let fileMap = {};
+      setLoading(true);
       try {
-        const filesResponse = await GlobalApi.getAllFiles();
-        if (Array.isArray(filesResponse)) {
-          filesResponse.forEach((f) => {
-            if (f.nip) fileMap[f.nip] = f.sumbangan;
-          });
-          setFilesDataMap(fileMap);
-        }
-      } catch (fileErr) {
-        console.warn("Could not fetch secondary files data:", fileErr);
-      }
+        const storedRole = sessionStorage.getItem("role");
+        const storedCabang = sessionStorage.getItem("cabang");
 
-      const processedData = processApiResponse(apiData, null, false);
-
-      // 2. Sinkronkan data daspen dengan data prov (fileMap) secara otomatis
-      const syncedData = processedData.map((item) => {
-        if (item.nip && fileMap[item.nip]) {
-          const provValue = parseInt(fileMap[item.nip]);
-          const currentValue = parseInt(item.daspen || 0);
-          // Hanya sinkronkan jika nilainya bukan 0 (berarti belum dihapus sengaja)
-          // dan nilainya berbeda dengan data provinsi
-          if (currentValue !== 0 && currentValue !== provValue) {
-            const diff = provValue - currentValue;
-            return {
-              ...item,
-              daspen: provValue,
-              totalIuran: parseInt(item.totalIuran || 0) + diff,
-            };
+        let response;
+        // Kembalikan: Hanya ADMIN yang dibatasi cabangnya secara otomatis
+        // SUPERADMIN tetap melihat semua data secara default ("")
+        if (storedRole === "ADMIN" && storedCabang) {
+          setIsAdmin(true);
+          if (!preserveFilters) {
+            setSelectedCabang(storedCabang);
           }
+          response = await GlobalApi.getNominalAggregatedData(storedCabang);
+        } else {
+          setIsAdmin(storedRole === "ADMIN");
+          if (!preserveFilters) {
+            setSelectedCabang("");
+          }
+          response = await GlobalApi.getNominalAggregatedData("");
         }
-        return item;
-      });
 
-      const regularData = syncedData.filter(
-        (item) => !(item.cabang === "Total" && !item.unitKerja),
-      );
+        const apiData = Array.isArray(response)
+          ? response
+          : response?.data || [];
 
-      setOriginalRekapData(regularData);
+        // 1. Ambil data file (Daspen prov) lebih awal agar bisa disinkronkan
+        let fileMap = {};
+        try {
+          const filesResponse = await GlobalApi.getAllFiles();
+          if (Array.isArray(filesResponse)) {
+            filesResponse.forEach((f) => {
+              if (f.nip) fileMap[f.nip] = f.sumbangan;
+            });
+            setFilesDataMap(fileMap);
+          }
+        } catch (fileErr) {
+          console.warn("Could not fetch secondary files data:", fileErr);
+        }
 
-      if (preserveFilters) {
-        const activeCabang = selectedCabangRef.current;
-        const activeUnitKerja = selectedUnitKerjaRef.current;
-        const activeNama = namaAnggotaInputRef.current;
+        const processedData = processApiResponse(apiData, null, false);
 
-        const filtered = regularData.filter((item) => {
-          const matchCabang =
-            !activeCabang ||
-            item.cabang?.toLowerCase() === activeCabang.toLowerCase();
-          const matchUnit =
-            !activeUnitKerja ||
-            item.unitKerja?.toLowerCase() === activeUnitKerja.toLowerCase();
-          const matchName =
-            !activeNama ||
-            item.namaAnggota?.toLowerCase().includes(activeNama.toLowerCase());
-          return matchCabang && matchUnit && matchName;
+        // 2. Sinkronkan data daspen dengan data prov (fileMap) secara otomatis
+        const syncedData = processedData.map((item) => {
+          if (item.nip && fileMap[item.nip]) {
+            const provValue = parseInt(fileMap[item.nip]);
+            const currentValue = parseInt(item.daspen || 0);
+            // Hanya sinkronkan jika nilainya bukan 0 (berarti belum dihapus sengaja)
+            // dan nilainya berbeda dengan data provinsi
+            if (currentValue !== 0 && currentValue !== provValue) {
+              const diff = provValue - currentValue;
+              return {
+                ...item,
+                daspen: provValue,
+                totalIuran: parseInt(item.totalIuran || 0) + diff,
+              };
+            }
+          }
+          return item;
         });
-        setData(filtered);
-      } else {
-        setSelectedUnitKerja("");
-        setUnitKerjaInput("");
-        setNamaAnggotaInput("");
-        setData(regularData);
+
+        const regularData = syncedData.filter(
+          (item) => !(item.cabang === "Total" && !item.unitKerja),
+        );
+
+        setOriginalRekapData(regularData);
+
+        if (preserveFilters) {
+          const activeCabang = selectedCabangRef.current;
+          const activeUnitKerja = selectedUnitKerjaRef.current;
+          const activeNama = namaAnggotaInputRef.current;
+
+          const filtered = regularData.filter((item) => {
+            const matchCabang =
+              !activeCabang ||
+              item.cabang?.toLowerCase() === activeCabang.toLowerCase();
+            const matchUnit =
+              !activeUnitKerja ||
+              item.unitKerja?.toLowerCase() === activeUnitKerja.toLowerCase();
+            const matchName = matchesMemberSearch(item, activeNama);
+            return matchCabang && matchUnit && matchName;
+          });
+          setData(filtered);
+        } else {
+          setSelectedUnitKerja("");
+          setUnitKerjaInput("");
+          setNamaAnggotaInput("");
+          setData(regularData);
+        }
+        setLoading(false);
+      } catch (err) {
+        console.error("Error fetching initial data:", err);
+        setLoading(false);
       }
-      setLoading(false);
-    } catch (err) {
-      console.error("Error fetching initial data:", err);
-      setLoading(false);
-    }
-  }, [token]);
+    },
+    [token],
+  );
 
   useEffect(() => {
     // Hanya ambil data jika AuthContext sudah selesai loading
@@ -637,10 +653,7 @@ function RekapAnggota() {
         item.cabang?.toLowerCase() === selectedCabang.toLowerCase() &&
         (input === "" ||
           item.unitKerja?.toLowerCase().includes(input.toLowerCase())) &&
-        (!namaAnggotaInput ||
-          item.namaAnggota
-            ?.toLowerCase()
-            .includes(namaAnggotaInput.toLowerCase())),
+        matchesMemberSearch(item, namaAnggotaInput),
     );
     setData(filteredData);
   };
@@ -669,10 +682,7 @@ function RekapAnggota() {
         (!selectedCabang ||
           item.cabang?.toLowerCase() === selectedCabang.toLowerCase()) &&
         (!val || item.unitKerja?.toLowerCase() === val.toLowerCase()) &&
-        (!namaAnggotaInput ||
-          item.namaAnggota
-            ?.toLowerCase()
-            .includes(namaAnggotaInput.toLowerCase())),
+        matchesMemberSearch(item, namaAnggotaInput),
     );
     setData(filteredData);
   };
@@ -700,8 +710,7 @@ function RekapAnggota() {
       const matchUnit =
         !selectedUnitKerja ||
         item.unitKerja?.toLowerCase() === selectedUnitKerja.toLowerCase();
-      const matchName =
-        !query || item.namaAnggota?.toLowerCase().includes(query.toLowerCase());
+      const matchName = matchesMemberSearch(item, query);
       return matchCabang && matchUnit && matchName;
     });
     setData(filtered);
@@ -1253,11 +1262,10 @@ function RekapAnggota() {
   };
 
   const handlePrint = useCallback(
-  (member) =>
-    handlePrintSingle(member, selectedMonth, selectedYear),
-  [selectedMonth, selectedYear],
+    (member) => handlePrintSingle(member, selectedMonth, selectedYear),
+    [selectedMonth, selectedYear],
   );
-  
+
   const exportToExcel = useCallback(
     () =>
       exportToExcelLogic(
@@ -1727,12 +1735,11 @@ function RekapAnggota() {
                   Memuat pilihan lain-lain...
                 </p>
               )}
-              {!isLoadingResetPosLainLain &&
-                resetPosLainLain.length === 0 && (
-                  <p className="px-1 text-sm text-gray-500">
-                    Tidak ada pilihan lain-lain yang tersedia.
-                  </p>
-                )}
+              {!isLoadingResetPosLainLain && resetPosLainLain.length === 0 && (
+                <p className="px-1 text-sm text-gray-500">
+                  Tidak ada pilihan lain-lain yang tersedia.
+                </p>
+              )}
             </div>
 
             {selectedResetTypes.length > 0 && (
@@ -1772,16 +1779,16 @@ function RekapAnggota() {
                             : null;
                         const value =
                           option?.kind === "lainLain"
-                            ? detail?.jumlah ??
+                            ? (detail?.jumlah ??
                               detail?.defaultJumlah ??
                               option.nominal ??
-                              0
+                              0)
                             : member[type] || 0;
 
                         return (
                           <span key={type}>
-                            {label}:{" "}
-                            Rp. {parseInt(value).toLocaleString("id-ID")}
+                            {label}: Rp.{" "}
+                            {parseInt(value).toLocaleString("id-ID")}
                           </span>
                         );
                       })}
