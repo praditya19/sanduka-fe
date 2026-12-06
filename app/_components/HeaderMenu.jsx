@@ -214,7 +214,7 @@ const HeaderMenu = () => {
   return (
     <>
       <nav className="bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-800 shadow-md border-b border-teal-600/30 fixed top-0 inset-x-0 z-50 text-white">
-        <div className="w-full px-6 sm:px-12 lg:px-16">
+        <div className="w-full px-6 sm:px-12 md:pl-16 lg:px-16">
           <div className="flex justify-between items-center h-14">
             <div className="flex items-center space-x-4">
               <button

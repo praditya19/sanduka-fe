@@ -1,7 +1,7 @@
 "use client";
 import React, { useState, useRef, useEffect } from "react";
 import axios from "axios";
-import { Bot, Send, X, MessageSquare, Sparkles, User, RefreshCw, ChevronDown } from "lucide-react";
+import { Bot, Send, X, MessageSquare, Sparkles, User, RefreshCw, ChevronDown, ChevronLeft, EyeOff } from "lucide-react";
 import { BASE_URL } from "../_utils/GlobalApi";
 import { useAuth } from "../AuthContext";
 import { usePathname } from "next/navigation";
@@ -13,6 +13,7 @@ export default function AiChatWidget() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   const [isOpen, setIsOpen] = useState(false);
+  const [isWidgetHidden, setIsWidgetHidden] = useState(true);
   const [inputMessage, setInputMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([
@@ -61,6 +62,10 @@ export default function AiChatWidget() {
     const token = auth?.token || (typeof window !== "undefined" ? sessionStorage.getItem("authToken") : null);
     setIsAuthenticated(!!token);
   }, [auth?.token, pathname]);
+
+  const toggleWidgetHidden = (hidden) => {
+    setIsWidgetHidden(hidden);
+  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -169,20 +174,49 @@ export default function AiChatWidget() {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 font-sans">
-      {/* Floating Toggle Button */}
-      {!isOpen && (
+    <div className={`fixed bottom-6 ${!isOpen && isWidgetHidden ? "right-0" : "right-6"} z-50 font-sans`}>
+      {/* Minimized Edge Tab when Hidden */}
+      {!isOpen && isWidgetHidden && (
         <button
-          onClick={() => setIsOpen(true)}
-          className="group flex items-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3.5 rounded-full shadow-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 border border-emerald-400/30"
-          title="Tanya AI Sanduka"
+          type="button"
+          onClick={() => toggleWidgetHidden(false)}
+          className="flex items-center gap-1 bg-emerald-600/85 hover:bg-emerald-700 text-white pl-2.5 pr-2 py-2.5 rounded-l-full shadow-lg border border-r-0 border-emerald-400/30 transition-all duration-200 cursor-pointer"
+          title="Tampilkan Tanya AI Sanduka"
+          aria-label="Tampilkan Tanya AI Sanduka"
         >
-          <div className="relative">
-            <Sparkles className="w-6 h-6 animate-pulse text-amber-300" />
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-emerald-600"></span>
-          </div>
-          <span className="font-semibold text-sm tracking-wide hidden sm:inline">Tanya AI Sanduka</span>
+          <ChevronLeft className="w-4 h-4" />
+          <Sparkles className="w-4 h-4 text-amber-300" />
         </button>
+      )}
+
+      {/* Floating Toggle Button */}
+      {!isOpen && !isWidgetHidden && (
+        <div className="relative group">
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+            className="flex items-center gap-3 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3.5 rounded-full shadow-2xl transition-all duration-300 transform hover:scale-105 active:scale-95 border border-emerald-400/30 cursor-pointer"
+            title="Tanya AI Sanduka"
+          >
+            <div className="relative">
+              <Sparkles className="w-6 h-6 animate-pulse text-amber-300" />
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-green-400 rounded-full border-2 border-emerald-600"></span>
+            </div>
+            <span className="font-semibold text-sm tracking-wide hidden sm:inline">Tanya AI Sanduka</span>
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              toggleWidgetHidden(true);
+            }}
+            className="absolute -top-2 -right-1 w-6 h-6 rounded-full bg-slate-700 hover:bg-slate-900 text-white shadow-md border border-white/40 flex items-center justify-center transition-transform hover:scale-110 cursor-pointer"
+            title="Sembunyikan tombol AI"
+            aria-label="Sembunyikan tombol AI"
+          >
+            <EyeOff className="w-3.5 h-3.5" />
+          </button>
+        </div>
       )}
 
       {/* Chat Window Popup */}

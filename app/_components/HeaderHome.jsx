@@ -209,7 +209,7 @@ const HeaderHome = ({ showBack = true }) => {
   return (
     <>
       <nav className="bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-800 shadow-md border-b border-teal-600/30 fixed top-0 inset-x-0 z-50 text-white">
-        <div className="max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1536px] mx-auto px-4 sm:px-6 md:pl-16 lg:pr-8">
           <div className="flex justify-between items-center h-14">
             <div className="flex items-center space-x-4">
               {showBack && (
