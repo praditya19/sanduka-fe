@@ -180,6 +180,199 @@ const Page = () => {
     };
   }, [showDropdown, showEditDropdown]);
 
+  // Tab User (anggota)
+  const [userList, setUserList] = useState([]);
+  const [userTotalEntries, setUserTotalEntries] = useState(0);
+  const [userTotalPages, setUserTotalPages] = useState(0);
+  const [userPage, setUserPage] = useState(0);
+  const [userEntries, setUserEntries] = useState(10);
+  const [userSearch, setUserSearch] = useState("");
+  const [userCabang, setUserCabang] = useState("");
+  const [userUnitKerja, setUserUnitKerja] = useState("");
+  const [unitKerjaList, setUnitKerjaList] = useState([]);
+  const [userLoading, setUserLoading] = useState(false);
+
+  // Restore filter from sessionStorage on mount
+  useEffect(() => {
+    const stored = sessionStorage.getItem("user_filter");
+    if (stored) {
+      const filter = JSON.parse(stored);
+      setUserCabang(filter.cabang || "");
+      setUserUnitKerja(filter.unitKerja || "");
+      setUserSearch(filter.keyword || "");
+    }
+  }, []);
+
+  // Save filter to sessionStorage on change
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      sessionStorage.setItem(
+        "user_filter",
+        JSON.stringify({
+          cabang: userCabang,
+          unitKerja: userUnitKerja,
+          keyword: userSearch,
+        })
+      );
+    }, 500);
+    return () => clearTimeout(timeout);
+  }, [userCabang, userUnitKerja, userSearch]);
+  const [isEditUserPopupVisible, setIsEditUserPopupVisible] = useState(false);
+  const [editUserData, setEditUserData] = useState({
+    id: "",
+    nama: "",
+    passwordLama: "",
+    passwordBaru: "",
+  });
+  const [editUserError, setEditUserError] = useState("");
+  const [savingEditUser, setSavingEditUser] = useState(false);
+
+  const fetchUserList = async (
+    page = 0,
+    size = 10,
+    cabangFilter = "",
+    unitKerjaFilter = "",
+    keyword = "",
+  ) => {
+    setUserLoading(true);
+    try {
+      const res = await GlobalApi.getAllAnggota(
+        page,
+        size,
+        cabangFilter || null,
+        unitKerjaFilter || null,
+        keyword || null,
+      );
+      setUserList(res.content || []);
+      setUserTotalEntries(res.totalElements || 0);
+      setUserTotalPages(res.totalPages || 0);
+    } catch (error) {
+      console.error("Error fetching user list:", error);
+    } finally {
+      setUserLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeRoleTab === "USER") {
+      fetchUserList(userPage, userEntries, userCabang, userUnitKerja, userSearch);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRoleTab, userPage, userEntries, userCabang, userUnitKerja]);
+
+  useEffect(() => {
+    if (activeRoleTab !== "USER") return;
+    const loadUnitKerja = async () => {
+      try {
+        const res = userCabang
+          ? await GlobalApi.getUnitKerjaByCabang(userCabang)
+          : await GlobalApi.getUnitKerja();
+        const list = res?.data?.data || res?.data || res;
+        setUnitKerjaList(Array.isArray(list) ? list : []);
+      } catch (error) {
+        console.error("Error fetching unit kerja:", error);
+        setUnitKerjaList([]);
+      }
+    };
+    loadUnitKerja();
+  }, [activeRoleTab, userCabang]);
+
+  const handleUserSearch = (e) => {
+    const value = e.target.value;
+    setUserSearch(value);
+    setUserPage(0);
+    fetchUserList(0, userEntries, userCabang, userUnitKerja, value);
+  };
+
+  const handleUserCabangChange = (e) => {
+    const value = e.target.value;
+    setUserCabang(value);
+    setUserUnitKerja("");
+    setUserPage(0);
+    fetchUserList(0, userEntries, value, "", userSearch);
+  };
+
+  const handleUserUnitKerjaChange = (e) => {
+    const value = e.target.value;
+    setUserUnitKerja(value);
+    setUserPage(0);
+    fetchUserList(0, userEntries, userCabang, value, userSearch);
+  };
+
+  const handleUserPageChange = (newPage) => {
+    if (newPage >= 0 && newPage < userTotalPages) {
+      setUserPage(newPage);
+      fetchUserList(newPage, userEntries, userCabang, userUnitKerja, userSearch);
+    }
+  };
+
+  const handleUserEntriesChange = (e) => {
+    const value = parseInt(e.target.value);
+    setUserEntries(value);
+    setUserPage(0);
+    fetchUserList(0, value, userCabang, userUnitKerja, userSearch);
+  };
+
+  const handleCopyPassword = async (text) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Password disalin");
+    } catch (error) {
+      toast.error("Gagal menyalin password");
+    }
+  };
+
+  const handleEditUserClick = (item) => {
+    setEditUserData({
+      id: item.id,
+      nama: item.namaLengkap || "",
+      passwordLama: "",
+      passwordBaru: "",
+    });
+    setEditUserError("");
+    setIsEditUserPopupVisible(true);
+  };
+
+  const handleSaveEditUser = async (e) => {
+    e.preventDefault();
+    setEditUserError("");
+    if (!editUserData.nama.trim()) {
+      setEditUserError("Nama harus diisi");
+      return;
+    }
+    if (editUserData.passwordBaru && editUserData.passwordBaru.length < 6) {
+      setEditUserError("Password baru minimal 6 karakter");
+      return;
+    }
+    if (editUserData.passwordBaru && !editUserData.passwordLama) {
+      setEditUserError("Password lama harus diisi");
+      return;
+    }
+    setSavingEditUser(true);
+    try {
+      await GlobalApi.updateAkunUser(editUserData.id, {
+        nama: editUserData.nama,
+        passwordLama: editUserData.passwordLama,
+        passwordBaru: editUserData.passwordBaru,
+      });
+      setNotification({
+        type: "success",
+        message: "Data user berhasil diperbarui!",
+      });
+      setIsEditUserPopupVisible(false);
+      fetchUserList(userPage, userEntries, userCabang, userUnitKerja, userSearch);
+    } catch (error) {
+      const msg =
+        error?.response?.data?.message ||
+        error?.message ||
+        "Gagal memperbarui data user!";
+      setEditUserError(msg);
+    } finally {
+      setSavingEditUser(false);
+    }
+  };
+
   const fetchAdminData = async (
     page = currentPage,
     size = entries,
@@ -253,7 +446,13 @@ const Page = () => {
       router.push("/sign-in");
     } else {
       setLoading(false);
-      fetchAdminData(currentPage, entries);
+      const storedRole = sessionStorage.getItem("role");
+      if (storedRole === "ADMIN") {
+        setActiveRoleTab("USER");
+        setUserCabang(sessionStorage.getItem("cabang") || "");
+      } else {
+        fetchAdminData(currentPage, entries);
+      }
 
       const sidebarState = localStorage.getItem("isSidebarOpen") === "true";
       setIsSidebarOpen(sidebarState);
@@ -481,11 +680,7 @@ const Page = () => {
       toast.error("Email login pengurus harus diisi");
       return;
     }
-
-    if (!editAdminData.password.trim()) {
-      setEditPasswordError("Password harus diisi");
-      return;
-    }
+    // Password boleh kosong = tidak diubah.
 
     const formData = new FormData();
     formData.append("daerah", editAdminData.daerah || "");
@@ -495,8 +690,10 @@ const Page = () => {
     formData.append("jabatan", editAdminData.jabatan || "");
     formData.append("nohp", editAdminData.nohp || "");
     formData.append("email", editAdminData.email.trim());
-    formData.append("password", editAdminData.password.trim());
-    formData.append("passwordNew", editAdminData.password.trim());
+    if (editAdminData.password && editAdminData.password.trim()) {
+      formData.append("password", editAdminData.password.trim());
+      formData.append("passwordNew", editAdminData.password.trim());
+    }
     formData.append("role", editAdminData.role || "ADMIN");
 
     try {
@@ -532,6 +729,7 @@ const Page = () => {
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-100">
+      <Toaster position="top-right" />
       {notification && (
         <NotificationPopup
           type={notification.type}
@@ -551,14 +749,16 @@ const Page = () => {
           <div className="min-h-screen bg-gray-50 p-4 md:p-6">
             <nav className="ml-6 mt-12">
               <ul className="flex flex-wrap space-x-4 md:space-x-6">
-                <li>
-                  <Link
-                    href="/pengaturan/user"
-                    className="text-gray-700 hover:text-teal-600"
-                  >
-                    User
-                  </Link>
-                </li>
+                {["SUPERADMIN", "ADMIN"].includes(sessionStorage.getItem("role")) && (
+                  <li>
+                    <Link
+                      href="/pengaturan/user"
+                      className="text-gray-700 hover:text-teal-600"
+                    >
+                      User
+                    </Link>
+                  </li>
+                )}
 
                 {sessionStorage.getItem("role") === "SUPERADMIN" && (
                   <li>
@@ -600,9 +800,13 @@ const Page = () => {
                 )}
               </ul>
             </nav>
-            <main className="container mx-auto p-4 md:p-6 bg-white shadow-lg rounded-lg mt-4">
+            <main className="w-full p-3 md:p-6 bg-white shadow-lg rounded-lg mt-4">
+{sessionStorage.getItem("role") !== "USER" && (
+<>
               <div className="mb-4 border-b border-gray-200">
-                <div className="flex gap-2 mb-2">
+                <div className="flex flex-wrap gap-2 mb-2">
+                  {sessionStorage.getItem("role") !== "ADMIN" && (
+                    <>
                   <button
                     className={`px-4 py-2 text-sm font-bold border-b-2 transition ${
                       activeRoleTab === "SUPERADMIN"
@@ -645,9 +849,322 @@ const Page = () => {
                   >
                     Editor
                   </button>
+                    </>
+                  )}
+                  {(sessionStorage.getItem("role") === "SUPERADMIN" ||
+                    sessionStorage.getItem("role") === "ADMIN") && (
+                  <button
+                    className={`px-4 py-2 text-sm font-bold border-b-2 transition ${
+                      activeRoleTab === "USER"
+                        ? "border-teal-600 text-teal-700 bg-teal-50/50"
+                        : "border-transparent text-gray-500 hover:text-gray-700"
+                    }`}
+                    onClick={() => {
+                      setActiveRoleTab("USER");
+                      setUserPage(0);
+                      fetchUserList(0, userEntries, userCabang, userUnitKerja, userSearch);
+                    }}
+                  >
+                    User
+                  </button>
+                  )}
                 </div>
               </div>
 
+              {activeRoleTab === "USER" ? (
+                <div>
+                  <h3 className="text-base md:text-base font-bold mb-2">
+                    Data User
+                  </h3>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+                    <div>
+                      <Label className="block text-sm font-medium text-gray-600 mb-1">
+                        Filter Cabang
+                      </Label>
+                      {sessionStorage.getItem("role") === "ADMIN" ? (
+                        <input
+                          type="text"
+                          value={userCabang}
+                          readOnly
+                          className="p-2 border rounded-lg w-full bg-gray-100 shadow-sm"
+                        />
+                      ) : (
+                      <select
+                        className="p-2 border rounded-lg w-full bg-white shadow-sm"
+                        value={userCabang}
+                        onChange={handleUserCabangChange}
+                      >
+                        <option value="">Semua Cabang</option>
+                        {[...cabang]
+                          .sort((a, b) =>
+                            (a.kecamatan || "").localeCompare(b.kecamatan || "", "id"),
+                          )
+                          .map((item) => (
+                            <option key={item.idKecamatan || item.id} value={item.kecamatan}>
+                              {item.kecamatan}
+                            </option>
+                          ))}
+                      </select>
+                      )}
+                    </div>
+                    <div>
+                      <Label className="block text-sm font-medium text-gray-600 mb-1">
+                        Filter Unit Kerja
+                      </Label>
+                      <select
+                        className="p-2 border rounded-lg w-full bg-white shadow-sm"
+                        value={userUnitKerja}
+                        onChange={handleUserUnitKerjaChange}
+                      >
+                        <option value="">Semua Unit Kerja</option>
+                        {unitKerjaList.map((item, idx) => (
+                          <option key={item.id || idx} value={item.unitKerja}>
+                            {item.unitKerja}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <Label className="block text-sm font-medium text-gray-600 mb-1">
+                        Cari Nama / NPA
+                      </Label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          placeholder="Cari nama atau NPA..."
+                          className="p-2 pl-9 border rounded-lg w-full bg-white shadow-sm"
+                          value={userSearch}
+                          onChange={handleUserSearch}
+                        />
+                        <FontAwesomeIcon
+                          icon={faMagnifyingGlass}
+                          className="absolute left-3 top-3 w-4 h-4 text-gray-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex items-end">
+                      <div className="flex items-center space-x-2">
+                        <Label htmlFor="userEntries" className="mr-1">
+                          Show
+                        </Label>
+                        <select
+                          id="userEntries"
+                          className="border rounded p-2"
+                          value={userEntries}
+                          onChange={handleUserEntriesChange}
+                        >
+                          <option value="10">10</option>
+                          <option value="25">25</option>
+                          <option value="50">50</option>
+                        </select>
+                        <span>entries</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full divide-y divide-gray-200">
+                      <thead>
+                        <tr className="bg-gray-50">
+                          <th className="p-2 md:p-3 border text-left">No</th>
+                          <th className="p-2 md:p-3 border text-left">Nama</th>
+                          <th className="p-2 md:p-3 border text-left">Cabang</th>
+                          <th className="p-2 md:p-3 border text-left">Unit Kerja</th>
+                          <th className="p-2 md:p-3 border text-left">NPA</th>
+                          <th className="p-2 md:p-3 border text-left">Email</th>
+                          <th className="p-2 md:p-3 border text-center">Password</th>
+                          <th className="p-2 md:p-3 border text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {userLoading ? (
+                          <tr>
+                            <td colSpan="8" className="p-4 text-center">
+                              Memuat data...
+                            </td>
+                          </tr>
+                        ) : userList.length > 0 ? (
+                          userList.map((item, index) => (
+                            <tr key={item.id || index} className="bg-white">
+                              <td className="p-2 md:p-3 border text-center">
+                                {index + 1 + userPage * userEntries}
+                              </td>
+                              <td className="p-2 md:p-3 border">{item.namaLengkap || "-"}</td>
+                              <td className="p-2 md:p-3 border">{item.cabang || "-"}</td>
+                              <td className="p-2 md:p-3 border">{item.unitKerja || "-"}</td>
+                              <td className="p-2 md:p-3 border">{item.npaPgri || "-"}</td>
+                              <td className="p-2 md:p-3 border">{item.email || "-"}</td>
+                              <td className="p-2 md:p-3 border text-center">
+                                {item.passwordNew ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleCopyPassword(item.passwordNew)}
+                                    className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
+                                    title="Klik untuk menyalin password"
+                                  >
+                                    {item.passwordNew}
+                                  </button>
+                                ) : (
+                                  <span
+                                    className="text-gray-400"
+                                    title="Password belum tersedia. Atur lewat tombol Edit."
+                                  >
+                                    -
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-2 md:p-3 border text-center">
+                                <div className="flex space-x-2 justify-center">
+                                  {["SUPERADMIN", "ADMIN"].includes(sessionStorage.getItem("role")) && (
+                                    <button
+                                      className="bg-blue-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-blue-600"
+                                      onClick={() => handleEditUserClick(item)}
+                                      title="Edit User"
+                                    >
+                                      <FontAwesomeIcon icon={faEdit} />
+                                    </button>
+                                  )}
+                                  {item.nomorHp ? (
+                                    <a
+                                      href={`https://wa.me/${phoneNumberForLink(
+                                        item.nomorHp,
+                                      )}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="bg-green-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-green-600"
+                                      title="Hubungi via WhatsApp"
+                                    >
+                                      <FontAwesomeIcon icon={faWhatsapp} />
+                                    </a>
+                                  ) : (
+                                    <span
+                                      className="bg-gray-300 text-white px-2 py-2 rounded-lg cursor-not-allowed"
+                                      title="Nomor HP tidak tersedia"
+                                    >
+                                      <FontAwesomeIcon icon={faWhatsapp} />
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan="8" className="p-4 text-center">
+                              No data found
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <div className="md:hidden space-y-2">
+                    {userLoading ? (
+                      <div className="p-4 text-center border rounded-lg">Memuat data...</div>
+                    ) : userList.length > 0 ? (
+                      userList.map((item, index) => (
+                        <details
+                          key={item.id || index}
+                          className="border rounded-lg bg-white shadow-sm"
+                        >
+                          <summary className="flex cursor-pointer items-center justify-between gap-2 p-3 text-sm font-medium">
+                            <span className="truncate">
+                              {index + 1 + userPage * userEntries}. {item.namaLengkap || "-"} ({item.npaPgri || "-"})
+                            </span>
+                            <span className="text-xs text-gray-500 shrink-0">Detail</span>
+                          </summary>
+                          <div className="border-t p-3 text-sm space-y-1">
+                            <div><span className="text-gray-500">Cabang: </span>{item.cabang || "-"}</div>
+                            <div><span className="text-gray-500">Unit Kerja: </span>{item.unitKerja || "-"}</div>
+                            <div><span className="text-gray-500">NPA: </span>{item.npaPgri || "-"}</div>
+                            <div><span className="text-gray-500">Email: </span>{item.email || "-"}</div>
+                            <div>
+                              <span className="text-gray-500">Password: </span>
+                              {item.passwordNew ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleCopyPassword(item.passwordNew)}
+                                  className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
+                                  title="Klik untuk menyalin password"
+                                >
+                                  {item.passwordNew}
+                                </button>
+                              ) : (
+                                <span className="text-gray-400">-</span>
+                              )}
+                            </div>
+                            <div className="flex space-x-2 pt-2">
+                              {["SUPERADMIN", "ADMIN"].includes(sessionStorage.getItem("role")) && (
+                                <button
+                                  className="bg-blue-500 text-white px-3 py-2 rounded-lg shadow-md hover:bg-blue-600"
+                                  onClick={() => handleEditUserClick(item)}
+                                  title="Edit User"
+                                >
+                                  <FontAwesomeIcon icon={faEdit} />
+                                </button>
+                              )}
+                              {item.nomorHp ? (
+                                <a
+                                  href={`https://wa.me/${phoneNumberForLink(item.nomorHp)}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="bg-green-500 text-white px-3 py-2 rounded-lg shadow-md hover:bg-green-600"
+                                  title="Hubungi via WhatsApp"
+                                >
+                                  <FontAwesomeIcon icon={faWhatsapp} />
+                                </a>
+                              ) : (
+                                <span
+                                  className="bg-gray-300 text-white px-3 py-2 rounded-lg cursor-not-allowed"
+                                  title="Nomor HP tidak tersedia"
+                                >
+                                  <FontAwesomeIcon icon={faWhatsapp} />
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </details>
+                      ))
+                    ) : (
+                      <div className="p-4 text-center border rounded-lg">No data found</div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col md:flex-row justify-between text-sm mt-4 items-center space-y-2 md:space-y-0">
+                    <span className="text-center md:text-left">
+                      Showing{" "}
+                      {userTotalEntries === 0 ? 0 : userPage * userEntries + 1} to{" "}
+                      {Math.min((userPage + 1) * userEntries, userTotalEntries)} of{" "}
+                      {userTotalEntries} entries
+                    </span>
+                    <div className="flex space-x-2">
+                      <button
+                        onClick={() => handleUserPageChange(userPage - 1)}
+                        className={`px-3 py-1 border text-sm rounded ${
+                          userPage === 0 ? "bg-gray-300" : "bg-white"
+                        }`}
+                        disabled={userPage === 0}
+                      >
+                        Previous
+                      </button>
+                      <span className="px-3 py-1 border text-sm rounded bg-white">
+                        {userTotalPages === 0 ? 0 : userPage + 1} / {userTotalPages}
+                      </span>
+                      <button
+                        onClick={() => handleUserPageChange(userPage + 1)}
+                        className={`px-3 py-1 border text-sm rounded ${
+                          userPage >= userTotalPages - 1 ? "bg-gray-300" : "bg-white"
+                        }`}
+                        disabled={userPage >= userTotalPages - 1}
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+              <>
               <div className="mb-2">
                 <h3 className="text-base md:text-base font-bold mb-2">
                   {activeRoleTab === "SUPERADMIN"
@@ -977,6 +1494,10 @@ const Page = () => {
                   </button>
                 </div>
               </div>
+              </>
+              )}
+</>
+)}
             </main>
             {/* POPUP: TAMBAH USER BARU */}
             {isPopupVisible && (
@@ -1434,8 +1955,7 @@ const Page = () => {
                             className={`border rounded w-full p-2 pr-10 text-black bg-white ${
                               editPasswordError ? "border-red-500" : ""
                             }`}
-                            placeholder="Masukkan password"
-                            required
+                            placeholder="Kosongkan jika tidak diubah"
                           />
                           <button
                             type="button"
@@ -1481,6 +2001,82 @@ const Page = () => {
           </div>
         </div>
       </div>
+
+      {isEditUserPopupVisible && (
+        <div className="fixed inset-0 bg-gray-600 bg-opacity-50 flex justify-center items-center z-50 p-4">
+          <div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-md relative">
+            <Button
+              className="absolute top-2 right-2 bg-red-500 text-white hover:bg-red-600"
+              onClick={() => setIsEditUserPopupVisible(false)}
+            >
+              <FontAwesomeIcon icon={faTimes} className="w-5 h-5" />
+            </Button>
+            <h2 className="text-lg font-bold mb-4 text-center">Edit Data User</h2>
+            <form onSubmit={handleSaveEditUser} className="space-y-4">
+              <div>
+                <Label className="block font-semibold mb-1">Nama:</Label>
+                <Input
+                  type="text"
+                  value={editUserData.nama}
+                  onChange={(e) => {
+                    setEditUserData({ ...editUserData, nama: e.target.value });
+                    setEditUserError("");
+                  }}
+                  className="border rounded w-full p-2 text-black bg-white"
+                  required
+                />
+              </div>
+              <div>
+                <Label className="block font-semibold mb-1">Password Lama:</Label>
+                <Input
+                  type="password"
+                  value={editUserData.passwordLama}
+                  onChange={(e) => {
+                    setEditUserData({ ...editUserData, passwordLama: e.target.value });
+                    setEditUserError("");
+                  }}
+                  className="border rounded w-full p-2 text-black bg-white"
+                  placeholder="Kosongkan jika tidak mengubah password"
+                  autoComplete="new-password"
+                />
+              </div>
+              <div>
+                <Label className="block font-semibold mb-1">Password Baru:</Label>
+                <Input
+                  type="password"
+                  value={editUserData.passwordBaru}
+                  onChange={(e) => {
+                    setEditUserData({ ...editUserData, passwordBaru: e.target.value });
+                    setEditUserError("");
+                  }}
+                  className="border rounded w-full p-2 text-black bg-white"
+                  placeholder="Kosongkan jika tidak mengubah password"
+                  autoComplete="new-password"
+                />
+              </div>
+              {editUserError && (
+                <p className="text-red-500 text-sm">{editUserError}</p>
+              )}
+              <div className="flex justify-end space-x-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setIsEditUserPopupVisible(false)}
+                >
+                  Batal
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={savingEditUser}
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
+                >
+                  {savingEditUser ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
