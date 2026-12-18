@@ -2630,7 +2630,7 @@ const getCekHistoryData = async (
       params: {
         page: page,
         size: size,
-        ...(cabang && { cabang: encodeURIComponent(cabang) }),
+        ...(cabang && { cabang: cabang }),
         ...(unitKerja && { unitKerja: unitKerja }),
         ...(search && { search: search }),
       },
@@ -2638,6 +2638,22 @@ const getCekHistoryData = async (
     return response.data;
   } catch (error) {
     console.error("Error fetching all history data:", error);
+    throw error;
+  }
+};
+
+const getCekRekapData = async (cabang = null, unitKerja = null, search = null) => {
+  try {
+    const response = await axiosClient.get(`/api/history/cekData/rekap`, {
+      params: {
+        ...(cabang && { cabang: cabang }),
+        ...(unitKerja && { unitKerja: unitKerja }),
+        ...(search && { search: search }),
+      },
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching cek data recap:", error);
     throw error;
   }
 };
@@ -4794,6 +4810,7 @@ export default {
   getBackupDatabaseFile,
   getBackupHistoryFile,
   getCekHistoryData,
+  getCekRekapData,
   getJumlahSantunan,
   createSidebarGallery,
   updateSidebarGallery,
