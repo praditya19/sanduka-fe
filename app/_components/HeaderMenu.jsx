@@ -14,6 +14,27 @@ import GlobalApi from "../_utils/GlobalApi";
 import { useMute } from "../MuteContext";
 import PencarianAnggota from "../_components/PencarianAnggota";
 
+// Foto register_admin tersimpan single-base64, register_user double-base64.
+const normalizeFotoBase64 = (foto) => {
+  if (!foto) return null;
+  const s = String(foto).trim();
+  if (s.startsWith("data:")) {
+    const i = s.indexOf("base64,");
+    return i >= 0 ? s.slice(i + 7) : null;
+  }
+  try {
+    const dec = atob(s);
+    if (
+      dec.startsWith("/9j/") ||
+      dec.startsWith("iVBOR") ||
+      dec.startsWith("R0lGOD")
+    ) {
+      return dec;
+    }
+  } catch (e) {}
+  return s;
+};
+
 const HeaderMenu = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
@@ -67,17 +88,7 @@ const HeaderMenu = () => {
 
       setUserData(response);
 
-      if (response?.foto) {
-        try {
-          const decodedString = atob(response.foto);
-          setFotoBase64(decodedString);
-        } catch (error) {
-          console.error("Error decoding Base64:", error);
-          setFotoBase64(null);
-        }
-      } else {
-        setFotoBase64(null);
-      }
+      setFotoBase64(normalizeFotoBase64(response?.foto));
 
       setLoading(false);
     } catch (error) {

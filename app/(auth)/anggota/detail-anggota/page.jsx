@@ -7,6 +7,7 @@ import { useAuth } from "@/app/AuthContext";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { jsPDF } from "jspdf";
+import { FaHistory } from "react-icons/fa";
 
 const DetailAnggota = () => {
   const [anggotaData, setAnggotaData] = useState(null);
@@ -299,6 +300,20 @@ const DetailAnggota = () => {
     }
   };
 
+  const handleDetailHistory = () => {
+    const npa = anggotaData?.npaPgri;
+    if (npa) {
+      sessionStorage.setItem("npaDetailHistory", npa);
+    } else {
+      sessionStorage.removeItem("npaDetailHistory");
+    }
+    router.push(
+      npa
+        ? `/history-data/detail?npa=${encodeURIComponent(npa)}`
+        : "/history-data/detail",
+    );
+  };
+
   useEffect(() => {
     const initializeData = async () => {
       if (!token) {
@@ -368,14 +383,21 @@ const DetailAnggota = () => {
   ];
 
   return (
-    <div className="max-w-[1000px] mx-auto p-4 md:p-6 printable-content">
+    <div className="w-full max-w-[1000px] mx-auto px-2 pt-16 pb-4 sm:px-4 md:p-6 printable-content">
       {isMobile ? <HeaderMobile /> : <HeaderMenu />}
-      <div className="w-full flex justify-end mb-4 mt-16 lg:mt-10">
-        <Button onClick={handlePrintPDF} className="ml-auto">
+      <div className="w-full flex flex-wrap items-center justify-end gap-2 mb-3 sm:mb-4 lg:mt-4">
+        <Button
+          onClick={handleDetailHistory}
+          className="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white"
+        >
+          <FaHistory className="text-sm" />
+          Detail History
+        </Button>
+        <Button onClick={handlePrintPDF} className="inline-flex items-center gap-2">
           Cetak
         </Button>
       </div>
-      <div className="max-w-5xl mx-auto bg-white shadow-xl rounded-lg overflow-hidden">
+      <div className="w-full max-w-5xl mx-auto bg-white shadow-xl rounded-2xl overflow-hidden">
         {/* Header Section with Banner */}
         <div className="bg-gradient-to-r from-blue-600 to-indigo-700 text-white p-4 lg:p-6">
           {!isMobile && (

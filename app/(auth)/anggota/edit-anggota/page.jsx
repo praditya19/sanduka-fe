@@ -35,6 +35,105 @@ const MapComponent = dynamic(
   }
 );
 
+const GOOGLE_MAPS_API_KEY =
+  process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
+
+const padTwo = (value) => String(value).padStart(2, "0");
+
+const normalizeDateValue = (value) => {
+  if (value === null || value === undefined || value === "") return "";
+  if (Array.isArray(value)) {
+    if (value.length < 3) return "";
+    const [year, month, day] = value.map(Number);
+    if (!year || !month || !day) return "";
+    return `${year}-${padTwo(month)}-${padTwo(day)}`;
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return "";
+    return `${value.getFullYear()}-${padTwo(value.getMonth() + 1)}-${padTwo(
+      value.getDate()
+    )}`;
+  }
+  const text = String(value).trim();
+  if (!text) return "";
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (dateOnly) return `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}`;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return `${parsed.getFullYear()}-${padTwo(parsed.getMonth() + 1)}-${padTwo(
+    parsed.getDate()
+  )}`;
+};
+
+const formatLocalDate = (date = new Date()) =>
+  `${date.getFullYear()}-${padTwo(date.getMonth() + 1)}-${padTwo(
+    date.getDate()
+  )}`;
+
+const limitHistoryField = (value, maxLength) => {
+  const text = String(value ?? "").trim();
+  const safe = text && text !== "null" && text !== "undefined" ? text : "-";
+  return maxLength ? safe.slice(0, maxLength) : safe;
+};
+
+const buildHistoryPayload = ({
+  date = new Date(),
+  npa,
+  nama,
+  cabang,
+  uraian,
+  masuk = "-",
+  keluar = "-",
+  cabangKe2 = "-",
+  unitKerja = "-",
+  unitKerjaKe2 = "-",
+  user,
+  keterangan = null,
+}) => ({
+  hari: limitHistoryField(
+    date.toLocaleDateString("id-ID", { weekday: "long" }),
+    15
+  ),
+  tanggal: formatLocalDate(date),
+  jam: `${padTwo(date.getHours())}:${padTwo(date.getMinutes())}:${padTwo(
+    date.getSeconds()
+  )}`,
+  npa: limitHistoryField(npa, 20),
+  nama: limitHistoryField(nama, 100),
+  cabang: limitHistoryField(cabang, 50),
+  uraian: uraian || "Edit Data",
+  masuk: limitHistoryField(masuk, 30),
+  keluar: limitHistoryField(keluar, 30),
+  bulan: date.toLocaleDateString("id-ID", { month: "long" }),
+  tahun: date.getFullYear(),
+  cabang_ke_2: limitHistoryField(cabangKe2, 50),
+  unit_kerja: limitHistoryField(unitKerja, 100),
+  unit_kerja_ke_2: limitHistoryField(unitKerjaKe2, 100),
+  user: limitHistoryField(user || nama, 50),
+  keterangan: keterangan ? String(keterangan) : null,
+});
+
+const getSessionActor = (fallbackName) => {
+  try {
+    const role = sessionStorage.getItem("role");
+    if (role === "USER") return fallbackName || "-";
+    return sessionStorage.getItem("nama") || fallbackName || "-";
+  } catch (error) {
+    return fallbackName || "-";
+  }
+};
+
+const recordHistorySafely = async (payload) => {
+  try {
+    await GlobalApi.createHistoryData(payload);
+    return true;
+  } catch (error) {
+    console.error("Gagal mencatat riwayat data anggota:", error);
+    toast.error("Perubahan tersimpan, tetapi riwayat gagal dicatat.");
+    return false;
+  }
+};
+
 const NotificationPopup = ({ type, message, onClose }) => {
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -78,13 +177,13 @@ const NotificationPopup = ({ type, message, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50">
+    <div className="fixed inset-0 flex items-center justify-center z-[99999]">
       <div
         className="absolute inset-0 bg-black opacity-50"
         onClick={onClose}
       ></div>
       <div
-        className={`relative ${getBgColor()} rounded-lg p-8 shadow-xl z-10 w-96 text-center transform transition-all duration-300 ease-in-out`}
+        className={`relative ${getBgColor()} rounded-lg p-8 shadow-xl z-10 w-[90%] max-w-sm text-center transform transition-all duration-300 ease-in-out`}
       >
         <button
           onClick={onClose}
@@ -115,6 +214,7 @@ const Page = () => {
   const id = searchParams.get("id");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
+  const [lokasiLabel, setLokasiLabel] = useState("");
   const [isClient, setIsClient] = useState(false);
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
@@ -276,7 +376,9 @@ const Page = () => {
         setNomorRekening(response.nomorRekening || "");
         setTempatLahir(response.tempatLahir || "");
         setTanggalLahir(response.tanggalLahir || "");
-        setFormattedTanggalLahir(response.tanggalLahir || "");
+        setFormattedTanggalLahir(
+          normalizeDateValue(response.tanggalLahir)
+        );
         setNip(response.nip || "");
         setNik(response.nik || "");
         setJenisKelamin(response.jenisKelamin || "");
@@ -292,6 +394,9 @@ const Page = () => {
         setNamaAnak(response.namaAnak || "");
         setLatitude(response.latitude || null);
         setLongitude(response.longitude || "");
+        if (response.latitude && response.longitude) {
+          reverseGeocode(response.latitude, response.longitude);
+        }
         setSelectedUnitKerja(response.unitKerja || "");
         setQueryUnitKerja(response.unitKerja || "");
         setSelectedCabang(response.cabang);
@@ -306,7 +411,9 @@ const Page = () => {
         setPangkatGolongan(response.pangkatGolongan || "");
         setTahunDiangkat(response.tahunDiangkat || "");
         setMulaiJadiAnggotaPgri(response.mulaiJadiAnggotaPgri || "");
-        setFormattedMulaiJadiAnggota(response.mulaiJadiAnggotaPgri || "");
+        setFormattedMulaiJadiAnggota(
+          normalizeDateValue(response.mulaiJadiAnggotaPgri)
+        );
         setPendidikanTerakhir(response.pendidikanTerakhir || "");
         setValue("pendidikanTerakhir", response.pendidikanTerakhir);
         setSertifikatPendidik(response.sertifikatPendidik || "");
@@ -355,135 +462,136 @@ const Page = () => {
   }, []);
 
   const handleCreateHistory = async () => {
-    const now = new Date();
-    const hari = now.toLocaleDateString("id-ID", { weekday: "long" });
-    const tanggal = now.toISOString().split("T")[0];
-    const jam = now.toTimeString().split(" ")[0];
-    const bulan = now.toLocaleString("id-ID", { month: "long" });
-    const tahun = now.getFullYear();
-    const formatDate = (date) =>
-      date ? new Date(date).toISOString().split("T")[0] : "";
-
     try {
-      const userRole = sessionStorage.getItem("role");
-      const namaLengkapUser =
-        userRole === "USER" ? namaLengkap : sessionStorage.getItem("nama");
-
       const changedFields = [];
 
       if (previousData.current) {
-        if (email !== previousData.current.email) changedFields.push("Email");
-        if (password !== previousData.current.password)
-          changedFields.push("Password");
-        if (npaPgri !== previousData.current.npaPgri)
-          changedFields.push("NPA PGRI");
-        if (namaLengkap !== previousData.current.namaLengkap)
+        const prev = previousData.current;
+        const normalizeText = (value) =>
+          value === null || value === undefined ? "" : String(value);
+        const sameValue = (a, b) => normalizeText(a) === normalizeText(b);
+        const toNamaAnakArray = (value) => {
+          if (Array.isArray(value)) return value;
+          if (typeof value === "string" && value.trim() !== "") {
+            try {
+              const parsed = JSON.parse(value);
+              return Array.isArray(parsed) ? parsed : [value];
+            } catch (error) {
+              return [value];
+            }
+          }
+          return [];
+        };
+
+        if (!sameValue(email, prev.email)) changedFields.push("Email");
+        if (!sameValue(password, prev.password)) changedFields.push("Password");
+        if (!sameValue(npaPgri, prev.npaPgri)) changedFields.push("NPA PGRI");
+        if (!sameValue(namaLengkap, prev.namaLengkap))
           changedFields.push("Nama Lengkap");
-        if (nomorHp !== previousData.current.nomorHp)
-          changedFields.push("Nomor HP");
-        if (alamat !== previousData.current.alamat)
-          changedFields.push("Alamat");
-        if (nik !== previousData.current.nik) changedFields.push("NIK");
-        if (nip !== previousData.current.nip) changedFields.push("NIP");
-
-        if (tempatLahir !== previousData.current.tempatLahir)
+        if (!sameValue(nomorHp, prev.nomorHp)) changedFields.push("Nomor HP");
+        if (!sameValue(alamat, prev.alamat)) changedFields.push("Alamat");
+        if (!sameValue(nik, prev.nik)) changedFields.push("NIK");
+        if (!sameValue(nip, prev.nip)) changedFields.push("NIP");
+        if (!sameValue(nomorRekening, prev.nomorRekening))
+          changedFields.push("Nomor Rekening");
+        if (!sameValue(tempatLahir, prev.tempatLahir))
           changedFields.push("Tempat Lahir");
-        if (tanggalLahir !== previousData.current.tanggalLahir)
+        if (
+          normalizeDateValue(tanggalLahir) !==
+          normalizeDateValue(prev.tanggalLahir)
+        )
           changedFields.push("Tanggal Lahir");
-        if (jenisKelamin !== previousData.current.jenisKelamin)
+        if (!sameValue(jenisKelamin, prev.jenisKelamin))
           changedFields.push("Jenis Kelamin");
-        if (agama !== previousData.current.agama) changedFields.push("Agama");
-        if (golonganDarah !== previousData.current.golonganDarah)
+        if (!sameValue(agama, prev.agama)) changedFields.push("Agama");
+        if (!sameValue(golonganDarah, prev.golonganDarah))
           changedFields.push("Golongan Darah");
-        if (kodePos !== previousData.current.kodePos)
-          changedFields.push("Kode Pos");
+        if (!sameValue(kodePos, prev.kodePos)) changedFields.push("Kode Pos");
 
-        if (selectedFile || (previousData.current.foto && !fotoBase64[0]))
+        if (selectedFile || (prev.foto && !fotoBase64[0]))
           changedFields.push("Foto");
 
-        if (latitude !== previousData.current.latitude)
-          changedFields.push("Latitude");
-        if (longitude !== previousData.current.longitude)
+        if (!sameValue(latitude, prev.latitude)) changedFields.push("Latitude");
+        if (!sameValue(longitude, prev.longitude))
           changedFields.push("Longitude");
-
-        if (namaSuamiIstri !== previousData.current.namaSuamiIstri)
+        if (!sameValue(namaSuamiIstri, prev.namaSuamiIstri))
           changedFields.push("Nama Suami/Istri");
 
-        const prevNamaAnak = previousData.current.namaAnak || [];
-        const currentNamaAnak = namaAnak || [];
-
+        const prevNamaAnak = toNamaAnakArray(prev.namaAnak);
+        const currentNamaAnak = toNamaAnakArray(namaAnak);
         if (
           prevNamaAnak.length !== currentNamaAnak.length ||
-          currentNamaAnak.some((name, index) => name !== prevNamaAnak[index])
+          currentNamaAnak.some(
+            (name, index) => !sameValue(name, prevNamaAnak[index])
+          )
         ) {
-          if (currentNamaAnak.some((name) => name.trim() !== "")) {
+          if (currentNamaAnak.some((name) => normalizeText(name).trim() !== "")) {
             changedFields.push("Nama Anak");
           }
         }
 
-        if (selectedCabang !== previousData.current.cabang)
+        if (!sameValue(selectedCabang, prev.cabang))
           changedFields.push("Cabang");
-        if (selectedUnitKerja !== previousData.current.unitKerja)
+        if (!sameValue(selectedUnitKerja, prev.unitKerja))
           changedFields.push("Unit Kerja");
-        if (valueJabatan !== previousData.current.jabatan)
+        if (!sameValue(valueJabatan, prev.jabatan))
           changedFields.push("Jabatan");
-        if (tingkatSekolah !== previousData.current.tingkatSekolah)
+        if (!sameValue(tingkatSekolah, prev.tingkatSekolah))
           changedFields.push("Tingkat Sekolah");
-        if (statusSekolah !== previousData.current.statusSekolah)
+        if (!sameValue(statusSekolah, prev.statusSekolah))
           changedFields.push("Status Sekolah");
-        if (statusPegawai !== previousData.current.statusPegawai)
+        if (!sameValue(statusPegawai, prev.statusPegawai))
           changedFields.push("Status Pegawai");
-        if (pangkatGolongan !== previousData.current.pangkatGolongan)
+        if (!sameValue(pangkatGolongan, prev.pangkatGolongan))
           changedFields.push("Pangkat Golongan");
-        if (pendidikanTerakhir !== previousData.current.pendidikanTerakhir)
-          changedFields.push("Pendidikan");
-        if (valueGolonganJabatan !== previousData.current.golonganJabatan)
+        if (!sameValue(pendidikanTerakhir, prev.pendidikanTerakhir))
+          changedFields.push("Pendidikan Terakhir");
+        if (!sameValue(valueGolonganJabatan, prev.golonganJabatan))
           changedFields.push("Golongan Jabatan");
-        if (mengajar !== previousData.current.mengajar)
-          changedFields.push("Mengajar");
-
-        if (sertifikatPendidik !== previousData.current.sertifikatPendidik)
+        if (!sameValue(mengajar, prev.mengajar)) changedFields.push("Mengajar");
+        if (!sameValue(sertifikatPendidik, prev.sertifikatPendidik))
           changedFields.push("Sertifikat Pendidik");
         if (
-          formatDate(tahunDiangkat) !==
-          formatDate(previousData.current.tahunDiangkat)
+          normalizeDateValue(tahunDiangkat) !==
+          normalizeDateValue(prev.tahunDiangkat)
         )
           changedFields.push("Tahun Diangkat");
+        if (
+          normalizeDateValue(mulaiJadiAnggotaPgri) !==
+          normalizeDateValue(prev.mulaiJadiAnggotaPgri)
+        )
+          changedFields.push("Mulai Jadi Anggota PGRI");
+        if (!sameValue(valueKategoriDaspen, prev.kategoriDaspen))
+          changedFields.push("Kategori Daspen");
       }
 
-      if (changedFields.length > 0) {
-        let uraian = "Edit Data";
+      if (changedFields.length === 0) return;
 
-        if (changedFields.length === 1) {
-          uraian = `Edit ${changedFields[0]}`;
-        } else if (changedFields.length === 2) {
-          uraian = `Edit ${changedFields[0]} dan ${changedFields[1]}`;
-        } else if (changedFields.length > 2) {
-          const lastField = changedFields.pop();
-          uraian = `Edit ${changedFields.join(", ")}, dan ${lastField}`;
-        }
+      const fields = [...changedFields];
+      let uraian = "Edit Data";
 
-        const historyData = {
-          hari,
-          tanggal,
-          jam,
+      if (fields.length === 1) {
+        uraian = `Edit ${fields[0]}`;
+      } else if (fields.length === 2) {
+        uraian = `Edit ${fields[0]} dan ${fields[1]}`;
+      } else if (fields.length > 2) {
+        const lastField = fields[fields.length - 1];
+        uraian = `Edit ${fields.slice(0, -1).join(", ")}, dan ${lastField}`;
+      }
+
+      await recordHistorySafely(
+        buildHistoryPayload({
           npa: npaPgri,
           nama: namaLengkap,
           cabang: selectedCabang,
+          unitKerja: selectedUnitKerja,
           uraian,
-          masuk: "-",
-          keluar: "-",
-          bulan,
-          tahun,
-          cabang_ke_2: "-",
-          user: namaLengkapUser,
-        };
-
-        await GlobalApi.createHistoryData(historyData);
-      }
+          user: getSessionActor(namaLengkap),
+          keterangan: `Perubahan data anggota: ${fields.join(", ")}`,
+        })
+      );
     } catch (error) {
       console.error("Failed to create history data:", error);
-      throw new Error("Gagal menyimpan riwayat edit data");
     }
   };
 
@@ -500,15 +608,21 @@ const Page = () => {
       return;
     }
 
-    const formatTanggal = (tanggal) => {
-      const date = new Date(tanggal);
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    };
+    const formattedTahunDiangkat = normalizeDateValue(tahunDiangkat);
+    const formattedTanggalLahir = normalizeDateValue(tanggalLahir);
 
-    const formattedTahunDiangkat = formatTanggal(tahunDiangkat);
+    if (!formattedTanggalLahir) {
+      setNotification({
+        type: "error",
+        message: `Tanggal Lahir wajib diisi!`,
+      });
+      const element = document.getElementById("tanggalLahir");
+      if (element) {
+        element.scrollIntoView({ behavior: "smooth", block: "center" });
+        element.focus();
+      }
+      return;
+    }
 
     const requiredFieldsStep2 = [
       { field: selectedCabang ?? "", name: "Cabang", id: "cabang" },
@@ -601,22 +715,19 @@ const Page = () => {
 
     const cleanedNamaAnak = cleanNamaAnak(namaAnak);
 
-    const formattedTanggalLahir = formatTanggal(tanggalLahir);
-
-    const formatTanggalPgri = (tanggal) => {
-      if (!tanggal) return new Date().toISOString().split("T")[0];
-      const date = new Date(tanggal);
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const day = String(date.getDate()).padStart(2, "0");
-      return `${year}-${month}-${day}`;
-    };
-
-    const formattedMulaiJadiAnggota = formatTanggalPgri(mulaiJadiAnggotaPgri);
+    const formattedMulaiJadiAnggota =
+      normalizeDateValue(mulaiJadiAnggotaPgri) || formatLocalDate(new Date());
 
     const formData = new FormData();
     formData.append("email", email);
-    formData.append("password", password);
+
+    const originalPassword = previousData.current?.password || "";
+    const isPasswordChanged =
+      !originalPassword || password !== originalPassword;
+    if (isPasswordChanged && password) {
+      formData.append("password", password);
+    }
+
     formData.append("npaPgri", npaPgri);
     formData.append("nomorRekening", nomorRekening);
     formData.append("nip", nip);
@@ -671,29 +782,32 @@ const Page = () => {
     }
 
     try {
-      const response = await GlobalApi.updateUserById(id, formData);
-      await handleCreateHistory();
-      setNotification({
-        type: "success",
-        message: `Data berhasil diperbarui!`,
-      });
-      sessionStorage.removeItem("anggotaId");
-      setTimeout(() => {
-        const role = sessionStorage.getItem("role");
-
-        if (role === "USER") {
-          router.push("/home");
-        } else {
-          router.push("/anggota/data-anggota");
-        }
-      }, 3000);
+      await GlobalApi.updateUserById(id, formData);
     } catch (error) {
       console.error("Gagal mengupdate data:", error);
       setNotification({
         type: "error",
         message: `Terjadi kesalahan saat mengupdate data`,
       });
+      return;
     }
+
+    await handleCreateHistory();
+
+    setNotification({
+      type: "success",
+      message: `Data berhasil diperbarui!`,
+    });
+    sessionStorage.removeItem("anggotaId");
+    setTimeout(() => {
+      const role = sessionStorage.getItem("role");
+
+      if (role === "USER") {
+        router.push("/home");
+      } else {
+        router.push("/anggota/data-anggota");
+      }
+    }, 3000);
   };
 
   const handleConfirmAndSendData = async () => {
@@ -729,6 +843,27 @@ const Page = () => {
       }
 
       const response = await GlobalApi.updateRegisUser(idToUse, data);
+      const responseMessage =
+        typeof response === "string" ? response.trim() : "";
+      const alreadySynced =
+        /sudah\s*tersingkronisasi|sudah\s*tersinkronisasi/i.test(
+          responseMessage
+        );
+
+      if (!alreadySynced) {
+        await recordHistorySafely(
+          buildHistoryPayload({
+            npa: npaPgri,
+            nama: namaLengkap,
+            cabang: selectedCabang,
+            unitKerja: selectedUnitKerja,
+            uraian: "Sinkronisasi Daspen",
+            user: getSessionActor(namaLengkap),
+            keterangan: "Data anggota disinkronkan dengan data Daspen",
+          })
+        );
+      }
+
       setNotification({
         type: "success",
         message: `Data Berhasil disinkronkan!`,
@@ -864,26 +999,7 @@ const Page = () => {
     setIsPopupVisible(false);
   };
 
-  const convertToDateString = (arr) => {
-    const [year, month, day] = arr;
-
-    if (year && month && day) {
-      const validMonth = month >= 1 && month <= 12 ? month - 1 : null;
-      const isValidDay = day >= 1 && day <= new Date(year, month, 0).getDate();
-
-      if (validMonth !== null && isValidDay) {
-        const dateObj = new Date(year, validMonth, day);
-
-        const yearStr = dateObj.getFullYear();
-        const monthStr = String(dateObj.getMonth() + 1).padStart(2, "0");
-        const dayStr = String(dateObj.getDate()).padStart(2, "0");
-
-        return `${yearStr}-${monthStr}-${dayStr}`;
-      }
-    }
-
-    return "";
-  };
+  const convertToDateString = (value) => normalizeDateValue(value);
 
   useEffect(() => {
     if (id) {
@@ -902,7 +1018,7 @@ const Page = () => {
   }, [tanggalLahir, tahunDiangkat, mulaiJadiAnggotaPgri]);
 
   useEffect(() => {
-    const currentDate = new Date().toISOString().split("T")[0];
+    const currentDate = formatLocalDate(new Date());
     setToday(currentDate);
 
     getAnggotaById();
@@ -967,11 +1083,11 @@ const Page = () => {
         const data = response;
 
         if (data.tahunDiangkat) {
-          const formattedDate = new Date(data.tahunDiangkat)
-            .toISOString()
-            .split("T")[0];
-          setTahunDiangkat(formattedDate);
-          setValue("tahunDiangkat", formattedDate);
+          const formattedDate = normalizeDateValue(data.tahunDiangkat);
+          if (formattedDate) {
+            setTahunDiangkat(formattedDate);
+            setValue("tahunDiangkat", formattedDate);
+          }
         }
       } catch (error) {
         console.error("Error fetching user data:", error);
@@ -1045,6 +1161,33 @@ const Page = () => {
     fetchUnitKerja();
   }, []);
 
+  const reverseGeocode = async (lat, lng) => {
+    if (GOOGLE_MAPS_API_KEY) {
+      try {
+        const res = await fetch(
+          `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&language=id&key=${GOOGLE_MAPS_API_KEY}`,
+        );
+        const data = await res.json();
+        if (data.status === "OK" && data.results?.[0]?.formatted_address) {
+          setLokasiLabel(data.results[0].formatted_address);
+          return;
+        }
+      } catch (err) {
+        console.error("Gagal mengambil nama lokasi Google:", err);
+      }
+    }
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`,
+        { headers: { Accept: "application/json" } },
+      );
+      const data = await res.json();
+      if (data?.display_name) setLokasiLabel(data.display_name);
+    } catch (err) {
+      console.error("Gagal mengambil nama lokasi:", err);
+    }
+  };
+
   const handleGetLocation = () => {
     setLoading(true);
     if (navigator.geolocation) {
@@ -1052,13 +1195,18 @@ const Page = () => {
         (position) => {
           setLatitude(position.coords.latitude);
           setLongitude(position.coords.longitude);
+          reverseGeocode(position.coords.latitude, position.coords.longitude);
           setError("");
           setLoading(false);
         },
-        (error) => {
-          setError("Unable to retrieve your location. Please try again.");
+        () => {
+          const pesan =
+            "Gagal mendapatkan lokasi. Pastikan izin lokasi aktif lalu coba lagi.";
+          setError(pesan);
+          setNotification({ type: "error", message: pesan });
           setLoading(false);
-        }
+        },
+        { enableHighAccuracy: true, timeout: 15000 },
       );
     } else {
       setError("Geolocation is not supported by this browser.");
@@ -1115,6 +1263,7 @@ const Page = () => {
   const handlePositionChange = (newLatitude, newLongitude) => {
     setLatitude(newLatitude);
     setLongitude(newLongitude);
+    reverseGeocode(newLatitude, newLongitude);
   };
 
   return (
@@ -1633,21 +1782,46 @@ const Page = () => {
                         </p>
                       )}
                     </div>
+                    {lokasiLabel && (
+                      <p className="text-teal-700 text-sm mt-2">
+                        <span className="font-semibold">Tag Lokasi:</span>{" "}
+                        {lokasiLabel}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-6">
                   <div className="w-full">
                     <Label className="block text-sm font-medium mb-3">
                       Kode Pos
+                      <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
+                        *Wajib Diisi
+                      </span>
                     </Label>
                     <Input
                       type="number"
                       id="kodePos"
                       placeholder="Tuliskan Kode Pos"
                       value={kodePos}
-                      onChange={(e) => setKodePos(e.target.value)}
-                      className="border-teal-500"
+                      onChange={(e) => {
+                        setKodePos(e.target.value);
+                        setErrorFields((prev) => ({
+                          ...prev,
+                          kodePos: false,
+                          "Kode Pos": false,
+                        }));
+                      }}
+                      className={`border-teal-500 ${
+                        errorFields.kodePos || errorFields["Kode Pos"]
+                          ? "border-red-500"
+                          : ""
+                      }`}
                     />
+                    {(errorFields.kodePos || errorFields["Kode Pos"]) && (
+                      <span className="text-red-500 text-sm">
+                        Kode Pos wajib diisi.
+                      </span>
+                    )}
                   </div>
                   <div className="w-full">
                     <Label className="block text-sm font-medium mb-3 sm:flex  sm:items-center">
@@ -1727,10 +1901,11 @@ const Page = () => {
                     Maps Lokasi Rumah
                   </h2>
                   {latitude && longitude && (
-                    <div className="mt-8">
+                    <div>
                       <MapComponent
                         latitude={latitude}
                         longitude={longitude}
+                        locationLabel={lokasiLabel}
                         onPositionChange={handlePositionChange}
                       />
                     </div>
@@ -2082,7 +2257,7 @@ const Page = () => {
                         }`}
                         type="date"
                         id="tahunDiangkat"
-                        value={value || tahunDiangkat || ""}
+                        value={value || formattedTahunDiangkat || ""}
                         onChange={(e) => {
                           const selectedDate = e.target.value;
                           setTahunDiangkat(selectedDate);
@@ -2332,7 +2507,7 @@ const Page = () => {
                     control={control}
                     defaultValue={
                       formattedMulaiJadiAnggota ||
-                      new Date().toISOString().split("T")[0]
+                      formatLocalDate(new Date())
                     }
                     render={({ field: { onChange, value } }) => (
                       <Input
@@ -2341,7 +2516,7 @@ const Page = () => {
                         value={
                           value ||
                           formattedMulaiJadiAnggota ||
-                          new Date().toISOString().split("T")[0]
+                          formatLocalDate(new Date())
                         }
                         onChange={(e) => {
                           const selectedDate = e.target.value;
@@ -2420,18 +2595,8 @@ const Page = () => {
                   <Button
                     type="button"
                     onClick={() => {
-                      const formatTanggal = (tanggal) => {
-                        const date = new Date(tanggal);
-                        const year = date.getFullYear();
-                        const month = String(date.getMonth() + 1).padStart(
-                          2,
-                          "0"
-                        );
-                        const day = String(date.getDate()).padStart(2, "0");
-                        return `${year}-${month}-${day}`;
-                      };
                       const formattedTahunDiangkat =
-                        formatTanggal(tahunDiangkat);
+                        normalizeDateValue(tahunDiangkat);
 
                       const requiredFieldsStep2 = [
                         {
@@ -2465,9 +2630,7 @@ const Page = () => {
                           id: "statusPegawai",
                         },
                         {
-                          field: tahunDiangkat
-                            ? formatTanggal(tahunDiangkat)
-                            : "",
+                          field: formattedTahunDiangkat ?? "",
                           name: "Tahun Diangkat",
                           id: "tahunDiangkat",
                         },

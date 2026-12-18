@@ -102,21 +102,21 @@ const QuickActions = () => {
   if (!isAdminOrSuperAdmin) return null;
 
   return (
-    <div className="mb-8">
-      <h2 className="text-xl font-bold text-gray-800 mb-4 tracking-tight uppercase text-xs">Akses Cepat</h2>
-      <div className={`grid grid-cols-2 gap-4 ${role === "SUPERADMIN" ? "md:grid-cols-7" : "md:grid-cols-2 max-w-xs"}`}>
+    <div className="mb-6 md:mb-8">
+      <h2 className="text-xs sm:text-sm font-bold text-slate-700 mb-3 sm:mb-4 tracking-wider uppercase">Akses Cepat</h2>
+      <div className={`grid grid-cols-2 gap-3 sm:gap-4 ${role === "SUPERADMIN" ? "sm:grid-cols-3 lg:grid-cols-4" : "max-w-md"}`}>
         {actions.map((action, index) => (
-          <Link href={action.href} key={index}>
+          <Link href={action.href} key={index} className="h-full">
             <motion.div
               whileHover={{ y: -5 }}
               whileTap={{ scale: 0.95 }}
-              className="p-4 bg-white rounded-3xl shadow-sm border border-slate-100 flex flex-col items-center text-center group transition-all hover:shadow-xl hover:border-slate-200 h-full"
+              className="p-3 sm:p-4 bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-slate-200 flex flex-col items-center text-center group transition-all hover:shadow-xl hover:border-slate-300 h-full"
             >
-              <div className={`p-4 ${action.color} text-white rounded-2xl mb-3 shadow-lg shadow-slate-200 group-hover:scale-110 transition-transform`}>
+              <div className={`p-3 sm:p-4 ${action.color} text-white rounded-2xl mb-2.5 sm:mb-3 text-base sm:text-lg shadow-lg shadow-slate-200 group-hover:scale-110 transition-transform`}>
                 {action.icon}
               </div>
-              <h3 className="font-bold text-slate-800 text-xs">{action.title}</h3>
-              <p className="text-[10px] text-slate-400 mt-1 font-medium">{action.subtitle}</p>
+              <h3 className="font-bold text-slate-900 text-xs sm:text-sm leading-snug">{action.title}</h3>
+              <p className="text-xs text-slate-600 mt-1 font-medium leading-snug">{action.subtitle}</p>
             </motion.div>
           </Link>
         ))}

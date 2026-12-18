@@ -70,23 +70,23 @@ const SandukaHub = () => {
         <div className="flex items-center justify-between mb-4">
           <button
             onClick={() => router.push("/keuangan-new")}
-            className="flex items-center space-x-2 text-slate-400 hover:text-emerald-600 transition-all font-bold text-[10px] uppercase tracking-widest"
+            className="flex items-center space-x-2 text-slate-600 hover:text-emerald-700 transition-all font-semibold text-xs sm:text-sm uppercase tracking-wider"
           >
-            <FaArrowLeft className="text-[10px]" />
+            <FaArrowLeft className="text-xs sm:text-sm" />
             <span>Dashboard Utama</span>
           </button>
-          <div className="flex items-center space-x-2 bg-white px-3 py-1.5 rounded-full border border-slate-100 shadow-sm">
+          <div className="flex items-center space-x-2 bg-white px-3 py-1.5 rounded-full border border-slate-200 shadow-sm">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-[0.2em]">Sanduka Ecosystem v2.0</span>
+            <span className="text-xs font-semibold text-slate-600 uppercase tracking-wider">Sanduka Ecosystem v2.0</span>
           </div>
         </div>
 
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight leading-none mb-1">
-              Manajemen <span className="text-emerald-500">Sanduka</span>
+            <h1 className="text-3xl md:text-4xl font-bold text-slate-900 tracking-tight leading-none mb-2">
+              Manajemen <span className="text-emerald-600">Sanduka</span>
             </h1>
-            <p className="text-slate-400 text-xs font-medium">Modul pengelolaan dana sosial terintegrasi</p>
+            <p className="text-slate-600 text-sm md:text-base font-medium">Modul pengelolaan dana sosial terintegrasi</p>
           </div>
         </div>
       </div>
@@ -98,7 +98,7 @@ const SandukaHub = () => {
             <motion.div
               key={item.id}
               whileHover={{ y: -2, scale: 1.01 }}
-              className={`bg-white p-3.5 rounded-[24px] border ${activeTab === item.id ? 'border-emerald-500 ring-4 ring-emerald-500/5' : 'border-slate-100'} shadow-xl shadow-slate-200/40 cursor-pointer group transition-all`}
+              className={`bg-white p-4 rounded-[24px] border ${activeTab === item.id ? 'border-emerald-500 ring-4 ring-emerald-500/10' : 'border-slate-200'} shadow-lg shadow-slate-200/50 cursor-pointer group transition-all`}
               onClick={() => {
                 if (item.id === "lapor") {
                   router.push("/keuangan-new/laporan");
@@ -114,16 +114,16 @@ const SandukaHub = () => {
                   {item.icon}
                 </div>
                 <div>
-                  <h3 className="text-[12px] font-bold text-slate-800 leading-tight">{item.label}</h3>
-                  <div className={`mt-0.5 text-[8px] font-bold uppercase tracking-widest ${activeTab === item.id ? 'text-emerald-500' : 'text-slate-400'}`}>
+                  <h3 className="text-base font-bold text-slate-900 leading-tight">{item.label}</h3>
+                  <div className={`mt-1 text-xs font-semibold uppercase tracking-wider ${activeTab === item.id ? 'text-emerald-700' : 'text-slate-500'}`}>
                     {activeTab === item.id ? 'Aktif' : 'Tersedia'}
                   </div>
                 </div>
               </div>
-              <p className="text-[10px] text-slate-400 font-medium leading-tight mb-2 line-clamp-1">{item.desc}</p>
-              <div className={`flex items-center justify-between pt-2 border-t border-slate-50 text-[9px] font-bold ${activeTab === item.id ? 'text-emerald-500' : 'text-slate-500'}`}>
-                <span className="uppercase tracking-widest">{item.id === "lapor" ? "Buka Modul" : "Kelola"}</span>
-                <svg className="w-3 h-3 group-hover:translate-x-1 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="9 5l7 7-7 7"></path></svg>
+              <p className="text-sm text-slate-600 font-medium leading-snug mb-3 line-clamp-2">{item.desc}</p>
+              <div className={`flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-semibold ${activeTab === item.id ? 'text-emerald-700' : 'text-slate-700'}`}>
+                <span className="uppercase tracking-wider">{item.id === "lapor" ? "Buka Modul" : "Kelola"}</span>
+                <svg className="w-4 h-4 group-hover:translate-x-1 transition-all" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="9 5l7 7-7 7"></path></svg>
               </div>
             </motion.div>
           ))}
@@ -136,20 +136,20 @@ const SandukaHub = () => {
           ) : activeTab === "lapor" ? (
             <div className="bg-white rounded-[32px] border border-slate-100 p-8 md:p-16 shadow-2xl shadow-slate-200/50 flex flex-col items-center text-center">
                <div className="w-16 h-16 bg-emerald-50 rounded-2xl flex items-center justify-center mb-4">
-                <FaBullhorn className="text-emerald-500 text-2xl" />
+                <FaBullhorn className="text-emerald-600 text-2xl" />
               </div>
-              <h2 className="text-xl font-bold text-slate-800 mb-2 uppercase tracking-tight">Pilih Modul Laporan</h2>
-              <p className="text-slate-400 text-xs max-w-sm mx-auto mb-8 font-medium">Silakan pilih modul yang ingin Anda kelola. Seluruh data telah terintegrasi.</p>
+              <h2 className="text-xl font-bold text-slate-900 mb-2 uppercase tracking-tight">Pilih Modul Laporan</h2>
+              <p className="text-slate-600 text-sm md:text-base max-w-md mx-auto mb-8 font-medium">Silakan pilih modul yang ingin Anda kelola. Seluruh data telah terintegrasi.</p>
               <div className="flex flex-wrap justify-center gap-3">
                 <button 
                   onClick={() => router.push("/keuangan-new/laporan")}
-                  className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl font-bold text-[10px] uppercase tracking-widest shadow-lg shadow-emerald-100 transition-all active:scale-95"
+                  className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm uppercase tracking-wider shadow-lg shadow-emerald-100 transition-all active:scale-95"
                 >
                   Laporan Keuangan
                 </button>
                 <button 
                   onClick={() => router.push("/keuangan-new/input")}
-                  className="px-6 py-3 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-[10px] uppercase tracking-widest shadow-lg shadow-slate-200 transition-all active:scale-95"
+                  className="px-6 py-3 bg-slate-900 hover:bg-black text-white rounded-xl font-bold text-sm uppercase tracking-wider shadow-lg shadow-slate-200 transition-all active:scale-95"
                 >
                   Manajemen Input
                 </button>
@@ -157,11 +157,11 @@ const SandukaHub = () => {
             </div>
           ) : (
             <div className="bg-white rounded-[32px] border border-slate-100 p-8 shadow-2xl shadow-slate-200/50 min-h-[300px] flex flex-col items-center justify-center text-center">
-              <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center mb-4">
-                <FaHistory className="text-slate-300 text-2xl" />
+              <div className="w-16 h-16 bg-slate-100 rounded-2xl flex items-center justify-center mb-4">
+                <FaHistory className="text-slate-500 text-2xl" />
               </div>
-              <h2 className="text-xl font-bold text-slate-800 mb-1 uppercase tracking-tight">Modul Pengembangan</h2>
-              <p className="text-slate-400 text-xs max-w-xs mx-auto font-medium">Migrasi modul {menuItems.find(i => i.id === activeTab)?.label} ke tampilan v2 sedang diproses.</p>
+              <h2 className="text-xl font-bold text-slate-900 mb-1 uppercase tracking-tight">Modul Pengembangan</h2>
+              <p className="text-slate-600 text-sm md:text-base max-w-md mx-auto font-medium">Migrasi modul {menuItems.find(i => i.id === activeTab)?.label} ke tampilan v2 sedang diproses.</p>
             </div>
           )}
         </div>

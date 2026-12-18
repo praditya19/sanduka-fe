@@ -71,6 +71,70 @@ import GlobalApi from "@/app/_utils/GlobalApi";
 import toast, { Toaster } from "react-hot-toast";
 import dynamic from "next/dynamic";
 
+// Foto register_admin single-base64, register_user double-base64.
+const normalizeFotoBase64 = (foto) => {
+  if (!foto) return null;
+  const s = String(foto).trim();
+  if (s.startsWith("data:")) {
+    const i = s.indexOf("base64,");
+    return i >= 0 ? s.slice(i + 7) : null;
+  }
+  try {
+    const dec = atob(s);
+    if (
+      dec.startsWith("/9j/") ||
+      dec.startsWith("iVBOR") ||
+      dec.startsWith("R0lGOD")
+    ) {
+      return dec;
+    }
+  } catch (e) {}
+  return s;
+};
+
+
+const NAMA_HARI_WIB = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const NAMA_BULAN_WIB = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+const WIB_CLOCK_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Jakarta",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+const formatWaktuWib = (date) => {
+  const parts = {};
+  for (const part of WIB_CLOCK_FORMAT.formatToParts(date)) {
+    if (part.type !== "literal") parts[part.type] = part.value;
+  }
+  const tahun = Number(parts.year);
+  const bulan = Number(parts.month);
+  const tanggal = Number(parts.day);
+  const hari = NAMA_HARI_WIB[new Date(Date.UTC(tahun, bulan - 1, tanggal)).getUTCDay()];
+  const jam = parts.hour === "24" ? "00" : parts.hour;
+  return {
+    hari,
+    tanggal: `${tanggal} ${NAMA_BULAN_WIB[bulan - 1]} ${tahun}`,
+    jam: `${jam}:${parts.minute}:${parts.second}`,
+  };
+};
+
 const MapComponent = dynamic(
   () => import("../../_components/MapComponent.jsx"),
   {
@@ -164,6 +228,14 @@ export default function IconGrid() {
   const [notification, setNotification] = useState(null);
   const [newPengaduanCount, setNewPengaduanCount] = useState(0);
   const [totalNominal, setTotalNominal] = useState(0);
+  const [waktuWib, setWaktuWib] = useState(null);
+
+  useEffect(() => {
+    const updateWaktu = () => setWaktuWib(formatWaktuWib(new Date()));
+    updateWaktu();
+    const timer = setInterval(updateWaktu, 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   // Superapp search & category filter state
   const [searchMenuQuery, setSearchMenuQuery] = useState("");
@@ -484,7 +556,7 @@ export default function IconGrid() {
 
                 if (userData.foto) {
                   try {
-                    decodedFoto = atob(userData.foto);
+                    decodedFoto = normalizeFotoBase64(userData.foto);
                   } catch (error) {
                     console.error("Error decoding Base64 foto:", error);
                   }
@@ -570,16 +642,7 @@ export default function IconGrid() {
           };
           setUserData(formattedResponse);
 
-          if (response?.foto) {
-            try {
-              setFotoBase64(atob(response.foto));
-            } catch (error) {
-              console.error("Error decoding Base64:", error);
-              setFotoBase64(null);
-            }
-          } else {
-            setFotoBase64(null);
-          }
+          setFotoBase64(normalizeFotoBase64(response?.foto));
 
           setLatitude(response?.latitude);
           setLongitude(response?.longitude);
@@ -602,17 +665,7 @@ export default function IconGrid() {
         const response = await GlobalApi.getUserById(idToFetch);
         setUserData(response);
 
-        if (response.foto) {
-          try {
-            const decodedString = atob(response.foto);
-            setFotoBase64(decodedString);
-          } catch (error) {
-            console.error("Error decoding Base64:", error);
-            setFotoBase64(null);
-          }
-        } else {
-          setFotoBase64(null);
-        }
+        setFotoBase64(normalizeFotoBase64(response?.foto));
 
         setLatitude(response.latitude);
         setLongitude(response.longitude);
@@ -1051,7 +1104,6 @@ export default function IconGrid() {
         .filter(
           (item) =>
             item.label !== "Tour & Travel" &&
-            item.label !== "Pengaturan" &&
             item.label !== "AI Knowledge" &&
             item.label !== "Event" &&
             item.label !== "Galeri" &&
@@ -1151,22 +1203,35 @@ export default function IconGrid() {
                   </p>
                 </div>
 
-                {/* Quick Action Badges */}
-                <div className="flex items-center gap-2 self-start md:self-center">
-                  <Link
-                    href="/lapor"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-bold text-xs shadow-lg shadow-rose-900/30 transition hover:scale-[1.02] active:scale-95"
-                  >
-                    <FontAwesomeIcon icon={faBullhorn} className="text-xs" />
-                    Lapor Duka Cita
-                  </Link>
-                  <Link
-                    href="/bantuan"
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs backdrop-blur-md border border-white/20 transition hover:scale-[1.02] active:scale-95"
-                  >
-                    <FontAwesomeIcon icon={faHandsHelping} className="text-xs" />
-                    Bantuan
-                  </Link>
+                {/* Waktu (WIB) & Quick Action Badges */}
+                <div className="flex w-full flex-col items-start gap-3 self-start md:w-auto md:items-end md:self-center">
+                  <div className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-md sm:max-w-sm md:w-auto md:max-w-none md:text-right">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200/80">
+                      Waktu Indonesia Barat
+                    </p>
+                    <p className="mt-0.5 text-xs sm:text-sm md:text-base font-extrabold tracking-tight text-white">
+                      {waktuWib ? `${waktuWib.hari}, ${waktuWib.tanggal}` : "Memuat tanggal..."}
+                    </p>
+                    <p className="mt-0.5 text-[11px] sm:text-xs font-semibold text-teal-100/90 tabular-nums">
+                      {waktuWib ? `Pukul ${waktuWib.jam} WIB` : "Memuat jam..."}
+                    </p>
+                  </div>
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <Link
+                      href="/lapor"
+                      className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white font-bold text-xs shadow-lg shadow-rose-900/30 transition hover:scale-[1.02] active:scale-95"
+                    >
+                      <FontAwesomeIcon icon={faBullhorn} className="text-xs" />
+                      Lapor Duka Cita
+                    </Link>
+                    <Link
+                      href="/bantuan"
+                      className="inline-flex flex-1 sm:flex-none items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white font-semibold text-xs backdrop-blur-md border border-white/20 transition hover:scale-[1.02] active:scale-95"
+                    >
+                      <FontAwesomeIcon icon={faHandsHelping} className="text-xs" />
+                      Bantuan
+                    </Link>
+                  </div>
                 </div>
               </div>
             </div>

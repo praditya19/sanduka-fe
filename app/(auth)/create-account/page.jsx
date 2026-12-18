@@ -28,11 +28,15 @@ import {
   FaTimesCircle,
   FaCheckCircle,
   FaExclamationCircle,
+  FaWhatsapp,
 } from "react-icons/fa";
 
 const MapComponent = dynamic(() => import("../../_components/MapComponent"), {
   ssr: false,
 });
+
+const GOOGLE_MAPS_API_KEY =
+  process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
 
 const NotificationPopup = ({ type, message, onClose }) => {
   useEffect(() => {
@@ -77,13 +81,13 @@ const NotificationPopup = ({ type, message, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50">
+    <div className="fixed inset-0 flex items-center justify-center z-[99999]">
       <div
         className="absolute inset-0 bg-black opacity-50"
         onClick={onClose}
       ></div>
       <div
-        className={`relative ${getBgColor()} rounded-lg p-8 shadow-xl z-10 w-96 text-center transform transition-all duration-300 ease-in-out`}
+        className={`relative ${getBgColor()} rounded-lg p-8 shadow-xl z-10 w-[90%] max-w-sm text-center transform transition-all duration-300 ease-in-out`}
       >
         <button
           onClick={onClose}
@@ -105,6 +109,21 @@ const NotificationPopup = ({ type, message, onClose }) => {
       </div>
     </div>
   );
+};
+
+const isNomorWhatsappValid = (value) => {
+  if (!value) return false;
+  let digits = String(value).replace(/\D/g, "");
+  if (digits.startsWith("62")) digits = "0" + digits.slice(2);
+  else if (digits.startsWith("8")) digits = "0" + digits;
+  return /^08\d{8,11}$/.test(digits);
+};
+
+const formatNomorWhatsapp = (value) => {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  else if (digits.startsWith("8")) digits = "62" + digits;
+  return digits;
 };
 
 const Page = () => {
@@ -153,6 +172,10 @@ const Page = () => {
   const golonganJabatanRef = useRef();
   const [isSubmitClicked, setIsSubmitClicked] = useState(false);
   const [notification, setNotification] = useState(null);
+  const [lokasiLabel, setLokasiLabel] = useState("");
+  const [lokasiSearch, setLokasiSearch] = useState("");
+  const [lokasiOptions, setLokasiOptions] = useState([]);
+  const [searchingLokasi, setSearchingLokasi] = useState(false);
 
   const updateUnitKerja = (kecamatan) => {
     const filteredUnitKerja = unitKerja.filter((item) => {
@@ -244,19 +267,22 @@ const Page = () => {
         (position) => {
           setLatitude(position.coords.latitude);
           setLongitude(position.coords.longitude);
+          reverseGeocode(position.coords.latitude, position.coords.longitude);
           setLoading(false);
           // setNotification({
           //   type: 'success',
           //   message: `Lokasi berhasil didapatkan: (${position.coords.latitude}, ${position.coords.longitude})`
           // });
         },
-        // () => {
-        //   setNotification({
-        //     type: 'error',
-        //     message: `Gagal mendapatkan lokasi`
-        //   });
-        //   setLoading(false);
-        // }
+        () => {
+          setNotification({
+            type: "error",
+            message:
+              "Gagal mendapatkan lokasi. Pastikan izin lokasi aktif lalu coba lagi.",
+          });
+          setLoading(false);
+        },
+        { enableHighAccuracy: true, timeout: 15000 },
       );
     } else {
       setNotification({
@@ -414,8 +440,112 @@ const Page = () => {
     formState: { errors },
     setValue,
   } = useForm({
-    defaultValues: {},
+    mode: "onTouched",
+    reValidateMode: "onChange",
+    defaultValues: {
+      email: "",
+      password: "P4ssword@1",
+    },
   });
+
+  const nomorHpInput = watch("nomorHp");
+  const isWhatsappAktif = isNomorWhatsappValid(nomorHpInput);
+
+  const reverseGeocodeNominatim = async (lat, lng) => {
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`,
+        { headers: { Accept: "application/json" } },
+      );
+      const data = await res.json();
+      if (data?.display_name) {
+        setLokasiLabel(data.display_name);
+      }
+    } catch (err) {
+      console.error("Gagal mengambil nama lokasi:", err);
+    }
+  };
+
+  const reverseGeocode = async (lat, lng) => {
+    if (GOOGLE_MAPS_API_KEY) {
+      try {
+        const res = await fetch(
+          `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&language=id&key=${GOOGLE_MAPS_API_KEY}`,
+        );
+        const data = await res.json();
+        if (data.status === "OK" && data.results?.[0]?.formatted_address) {
+          setLokasiLabel(data.results[0].formatted_address);
+          return;
+        }
+      } catch (err) {
+        console.error("Gagal mengambil nama lokasi Google:", err);
+      }
+    }
+    await reverseGeocodeNominatim(lat, lng);
+  };
+
+  const cariLokasiNominatim = async (keyword) => {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=id&limit=5&q=${encodeURIComponent(keyword)}`,
+      { headers: { Accept: "application/json" } },
+    );
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  };
+
+  const cariLokasiGoogle = async (keyword) => {
+    const res = await fetch(
+      `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(keyword)}&components=country:ID&language=id&key=${GOOGLE_MAPS_API_KEY}`,
+    );
+    const data = await res.json();
+    if (data.status !== "OK" || !Array.isArray(data.results)) return [];
+    return data.results.slice(0, 5).map((item) => ({
+      place_id: item.place_id,
+      display_name: item.formatted_address,
+      lat: String(item.geometry.location.lat),
+      lon: String(item.geometry.location.lng),
+    }));
+  };
+
+  const pilihLokasi = (item) => {
+    const lat = parseFloat(item.lat);
+    const lng = parseFloat(item.lon);
+    setLatitude(lat);
+    setLongitude(lng);
+    setLokasiLabel(item.display_name || item.name || "");
+    setLokasiSearch(item.display_name || item.name || "");
+    setLokasiOptions([]);
+  };
+
+  useEffect(() => {
+    const keyword = lokasiSearch.trim();
+    if (keyword.length < 3) {
+      setLokasiOptions([]);
+      return;
+    }
+    if (lokasiLabel && keyword === lokasiLabel) return;
+    const timer = setTimeout(async () => {
+      setSearchingLokasi(true);
+      let options = [];
+      if (GOOGLE_MAPS_API_KEY) {
+        try {
+          options = await cariLokasiGoogle(keyword);
+        } catch (err) {
+          console.error("Gagal mencari lokasi Google:", err);
+        }
+      }
+      if (!options.length) {
+        try {
+          options = await cariLokasiNominatim(keyword);
+        } catch (err) {
+          console.error("Gagal mencari lokasi:", err);
+        }
+      }
+      setLokasiOptions(options);
+      setSearchingLokasi(false);
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [lokasiSearch, lokasiLabel]);
 
   const handleNamaLengkapChange = (e) => {
     let input = e.target.value;
@@ -562,9 +692,27 @@ const Page = () => {
     return `${day} ${month} ${year}`;
   };
 
+  const onInvalidSubmit = (formErrors) => {
+    setIsSubmitClicked(true);
+    validateForm(formErrors, {
+      jenisKelamin: jenisKelaminRef,
+      agama: agamaRef,
+      golonganDarah: golonganDarahRef,
+      cabang: dropdownRef,
+      unitKerja: dropdownRefUnitKerja,
+      jabatan: jabatanRef,
+      tingkatSekolah: tingkatSekolahRef,
+      statusSekolah: statusSekolahRef,
+      statusPegawai: statusPegawaiRef,
+      tahunDiangkat: tahunDiangkatRef,
+      pangkatGolongan: pangkatGolonganRef,
+      pendidikanTerakhir: pendidikanTerakhirRef,
+      sertifikatPendidik: sertifikatPendidikRef,
+      golonganJabatan: golonganJabatanRef,
+    });
+  };
+
   const onSubmit = async (response) => {
-    const isFormValid = validateForm();
-    if (!isFormValid) return;
     setIsSubmitClicked(true);
 
     const cleanBase64 = base64String.split(",")[1] || base64String;
@@ -729,15 +877,6 @@ const Page = () => {
       return;
     }
 
-    const nip = watch("nip");
-    if (!nip) {
-      setNotification({
-        type: "error",
-        message: `NIP harus diisi.`,
-      });
-      return;
-    }
-
     const nik = watch("nik");
     if (!nik) {
       setNotification({
@@ -755,15 +894,6 @@ const Page = () => {
       });
       return;
     }
-    const nomorRekening = watch("nomorRekening");
-    if (!nomorRekening) {
-      setNotification({
-        type: "error",
-        message: `Nomor Rekening harus diisi.`,
-      });
-      return;
-    }
-
     const tempatLahir = watch("tempatLahir");
     if (!tempatLahir) {
       setNotification({
@@ -993,12 +1123,28 @@ const Page = () => {
                   onChange={handleFileChange}
                   className="hidden"
                 />
-                <label
-                  htmlFor="foto"
-                  className="px-4 py-2 cursor-pointer border border-teal-500 rounded-md bg-white text-center mt-2"
-                >
-                  Choose Files
-                </label>
+                <input
+                  type="file"
+                  id="fotoKamera"
+                  accept="image/*"
+                  capture="user"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+                <div className="flex flex-wrap justify-center gap-2 mt-2">
+                  <label
+                    htmlFor="foto"
+                    className="px-4 py-2 cursor-pointer border border-teal-500 rounded-md bg-white text-center"
+                  >
+                    Pilih File
+                  </label>
+                  <label
+                    htmlFor="fotoKamera"
+                    className="px-4 py-2 cursor-pointer border border-teal-500 rounded-md bg-teal-500 text-white text-center"
+                  >
+                    Ambil Foto Kamera
+                  </label>
+                </div>
 
                 <p className="text-red-600 font-bold text-center mt-2">
                   *Wajib Menggunakan Batik PGRI
@@ -1022,6 +1168,7 @@ const Page = () => {
                     type="email"
                     id="email"
                     placeholder="Email"
+                    autoComplete="off"
                     {...register("email", { required: true })}
                     className="border-teal-500"
                   />
@@ -1043,6 +1190,7 @@ const Page = () => {
                       type={showPassword ? "text" : "password"}
                       id="password"
                       placeholder="contoh:Kat45and!"
+                      autoComplete="new-password"
                       {...register("password", { required: true })}
                       className="border-teal-500 pr-10"
                     />
@@ -1102,17 +1250,17 @@ const Page = () => {
                 </div>
 
                 <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
+                                    <Label className="block text-sm font-medium mb-3">
                     Nomor Rekening
                     <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      Rekening  BPD Jateng bersumber gaji
+                      BPD Jateng bersumber gaji (tidak wajib diisi)
                     </span>
                   </Label>
                   <Input
                     type="number"
                     id="nomorRekening"
                     placeholder="Rekening"
-                    {...register("nomorRekening", { required: true })}
+                    {...register("nomorRekening")}
                     className="border-teal-500"
                   />
                   {errors.nomorRekening && (
@@ -1125,14 +1273,14 @@ const Page = () => {
                   <Label className="block text-sm font-medium mb-3">
                     NIP
                     <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      Jika Tidak Memiliki NIP isi "0"
+                      Tidak wajib diisi
                     </span>
                   </Label>
                   <Input
                     type="number"
                     id="nip"
                     placeholder="Nomor Induk Pendidik ( NIP )"
-                    {...register("nip", { required: true })}
+                    {...register("nip")}
                     className="border-teal-500"
                   />
                   {errors.nip && (
@@ -1347,6 +1495,9 @@ const Page = () => {
                 <div className="w-full">
                   <Label className="block text-sm font-medium mb-3">
                     Kode Pos
+                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
+                      *Wajib Diisi
+                    </span>
                   </Label>
                   <Input
                     type="number"
@@ -1357,16 +1508,27 @@ const Page = () => {
                   />
                   {errors.kodePos && (
                     <span className="text-red-500 text-sm">
-                      Kode Pos is required
+                      Kode Pos wajib diisi.
                     </span>
                   )}
                 </div>
                 <div className="w-full">
                   <Label className="block text-sm font-medium mb-3 sm:flex  sm:items-center">
                     Nomor Handphone
-                    <span className="ml-0 sm:ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md mt-2 sm:mt-0 block">
-                      *Tertaut Akun Whatsapp
-                    </span>
+                    {isWhatsappAktif ? (
+                      <a
+                        href={`https://wa.me/${formatNomorWhatsapp(nomorHpInput)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="ml-0 sm:ml-2 inline-flex items-center gap-1 bg-green-500 hover:bg-green-600 text-white text-xs px-2 py-1 rounded-md mt-2 sm:mt-0 w-fit"
+                      >
+                        <FaWhatsapp className="w-3 h-3" /> WhatsApp Aktif
+                      </a>
+                    ) : (
+                      <span className="ml-0 sm:ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md mt-2 sm:mt-0 block">
+                        *Tertaut Akun Whatsapp
+                      </span>
+                    )}
                   </Label>
                   <Input
                     type="number"
@@ -1455,7 +1617,47 @@ const Page = () => {
                       )}
                     />
                   </div>
-                  <div className="flex items-center space-x-4 mt-2">
+                  <div className="w-full mt-4">
+                    <Label className="block text-sm font-medium mb-3">
+                      Cari Lokasi
+                      <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
+                        *Wajib Isi Lokasi
+                      </span>
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        id="cariLokasi"
+                        placeholder="Cari nama jalan, desa, kecamatan, atau tempat..."
+                        value={lokasiSearch}
+                        onChange={(e) => {
+                          setLokasiSearch(e.target.value);
+                          if (lokasiLabel) setLokasiLabel("");
+                        }}
+                        className="border-teal-500"
+                      />
+                      {searchingLokasi && (
+                        <p className="text-xs text-gray-500 mt-1">
+                          Mencari lokasi...
+                        </p>
+                      )}
+                      {lokasiOptions.length > 0 && (
+                        <div className="mt-1 max-h-48 overflow-y-auto border rounded bg-white z-20 absolute w-full shadow-lg">
+                          {lokasiOptions.map((item, idx) => (
+                            <button
+                              type="button"
+                              key={`${item.place_id}-${idx}`}
+                              onClick={() => pilihLokasi(item)}
+                              className="block w-full text-left px-3 py-2 text-sm hover:bg-slate-100 border-b last:border-b-0"
+                            >
+                              {item.display_name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-3 mt-3">
                     <button
                       type="button"
                       onClick={handleGetLocation}
@@ -1464,23 +1666,44 @@ const Page = () => {
                       {loading ? "Mendapatkan Lokasi..." : "Get Location"}
                     </button>
 
-                    <p className="text-red-500">{!latitude && !longitude}</p>
-
-                    {latitude && longitude && (
-                      <p className="text-teal-500 mt-1">
-                        Lokasi berhasil ditemukan: {latitude.toFixed(4)},{" "}
-                        {longitude.toFixed(4)}
-                      </p>
+                    {latitude && longitude ? (
+                      <span className="inline-flex items-center gap-1 bg-green-100 text-green-800 border border-green-500 text-sm px-2 py-1 rounded-md">
+                        Lokasi aktif: {latitude.toFixed(5)},{" "}
+                        {longitude.toFixed(5)}
+                      </span>
+                    ) : (
+                      <span className="text-red-500 text-sm">
+                        Lokasi wajib diisi. Klik Get Location atau cari lokasi.
+                      </span>
                     )}
                   </div>
+                  {lokasiLabel && (
+                    <div className="mt-2 flex items-start gap-2 bg-teal-50 border border-teal-500 rounded-md px-3 py-2">
+                      <span className="font-semibold text-teal-700 text-sm shrink-0">
+                        Tag Lokasi:
+                      </span>
+                      <span className="text-sm text-gray-700 break-words">
+                        {lokasiLabel}
+                      </span>
+                    </div>
+                  )}
                 </div>
               <div className="w-full col-span-2">
                 <h2 className="text-2xl font-semibold text-gray-800">
                   Maps Lokasi Rumah
                 </h2>
                 {latitude && longitude && (
-                  <div className="mt-8">
-                    <MapComponent latitude={latitude} longitude={longitude} />
+                  <div>
+                    <MapComponent
+                      latitude={latitude}
+                      longitude={longitude}
+                      locationLabel={lokasiLabel}
+                      onPositionChange={(lat, lng) => {
+                        setLatitude(lat);
+                        setLongitude(lng);
+                        reverseGeocode(lat, lng);
+                      }}
+                    />
                   </div>
                 )}
               </div>
@@ -1501,7 +1724,7 @@ const Page = () => {
         {step === 3 && (
           <div>
             <form
-              onSubmit={handleSubmit(onSubmit)}
+              onSubmit={handleSubmit(onSubmit, onInvalidSubmit)}
               className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-4 sm:p-8 rounded-lg shadow-lg"
             >
               <div className="w-full" ref={dropdownRef}>
@@ -2026,7 +2249,6 @@ const Page = () => {
 
                 <Button
                   type="submit"
-                  onClick={onSubmit}
                   className="text-white bg-teal-500 hover:bg-teal-600 focus:ring-4 focus:ring-teal-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center mb-2"
                 >
                   Submit

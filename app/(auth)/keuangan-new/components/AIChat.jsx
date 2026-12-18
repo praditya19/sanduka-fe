@@ -54,7 +54,7 @@ const AIChat = ({ data }) => {
   };
 
   return (
-    <div className="fixed bottom-6 right-6 z-50">
+    <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-50">
       <AnimatePresence>
         {!isOpen && (
           <motion.button
@@ -62,7 +62,7 @@ const AIChat = ({ data }) => {
             animate={{ scale: 1 }}
             exit={{ scale: 0 }}
             onClick={() => setIsOpen(true)}
-            className="p-4 bg-emerald-500 text-white rounded-full shadow-2xl hover:bg-emerald-600 transition-all flex items-center justify-center"
+            className="p-3.5 sm:p-4 bg-emerald-600 text-white rounded-full shadow-2xl hover:bg-emerald-700 transition-all flex items-center justify-center"
           >
             <FaRobot size={28} className="animate-pulse" />
           </motion.button>
@@ -73,17 +73,17 @@ const AIChat = ({ data }) => {
             initial={{ opacity: 0, y: 100, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 100, scale: 0.9 }}
-            className="bg-white w-80 md:w-96 h-[500px] rounded-3xl shadow-2xl border border-emerald-100 flex flex-col overflow-hidden"
+            className="bg-white w-[calc(100vw-2rem)] max-w-sm md:w-96 h-[70vh] max-h-[500px] sm:h-[500px] rounded-3xl shadow-2xl border border-emerald-100 flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="bg-emerald-500 p-4 text-white flex justify-between items-center">
+            <div className="bg-emerald-600 p-4 text-white flex justify-between items-center">
               <div className="flex items-center space-x-3">
                 <div className="bg-white/20 p-2 rounded-lg">
                   <FaRobot />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm">Sanduka AI Assistant</h3>
-                  <p className="text-[10px] text-emerald-100">Online • Cerdas & Responsif</p>
+                  <h3 className="font-bold text-sm sm:text-base">Sanduka AI Assistant</h3>
+                  <p className="text-xs text-emerald-50">Online • Cerdas & Responsif</p>
                 </div>
               </div>
               <div className="flex items-center space-x-2">
@@ -122,7 +122,7 @@ const AIChat = ({ data }) => {
                 onChange={(e) => setInput(e.target.value)}
                 onKeyPress={(e) => e.key === 'Enter' && handleSend()}
                 placeholder="Tanya sesuatu..."
-                className="flex-1 bg-slate-100 border-none rounded-xl px-4 py-2 text-sm focus:ring-2 focus:ring-emerald-500 transition-all outline-none"
+                className="flex-1 min-w-0 bg-slate-100 text-slate-800 border-none rounded-xl px-4 py-2 text-base sm:text-sm focus:ring-2 focus:ring-emerald-500 transition-all outline-none placeholder:text-slate-500"
               />
               <button 
                 onClick={handleSend}

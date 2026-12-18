@@ -248,8 +248,26 @@ export default function SignInModal({ open, onClose }) {
                                     Masuk ke Akun
                                 </h2>
                                 <p className="text-gray-500 mt-1 text-center text-sm">
-                                    Masukkan Email/NPA dan Password Anda untuk Masuk
+                                    Masukkan Email/NPA dan Password/Tanggal Lahir Anda untuk Masuk
                                 </p>
+                            </div>
+
+                            <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs text-gray-700">
+                                <p className="font-semibold text-teal-800 mb-1">
+                                    Informasi Login
+                                </p>
+                                <ul className="list-disc pl-4 space-y-0.5">
+                                    <li>
+                                        <span className="font-semibold">Admin:</span>{" "}
+                                        gunakan Email dan Password.
+                                    </li>
+                                    <li>
+                                        <span className="font-semibold">Anggota:</span>{" "}
+                                        gunakan NPA dan Password, atau NPA dan
+                                        Tanggal Lahir dengan format DDMMYYYY
+                                        (contoh: 01011982).
+                                    </li>
+                                </ul>
                             </div>
 
                             <div className="mt-6 space-y-5">
@@ -276,7 +294,7 @@ export default function SignInModal({ open, onClose }) {
                                     </Label>
                                     <Input
                                         id="modal-password"
-                                        placeholder={isNumericInput ? "01011990" : "********"}
+                                        placeholder={isNumericInput ? "01011982" : "********"}
                                         value={password}
                                         onChange={(e) => setPassword(e.target.value)}
                                         type={

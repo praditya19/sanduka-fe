@@ -24,25 +24,25 @@ const SummaryCards = ({ saldo, pemasukan, pengeluaran, loading, type }) => {
     {
       title: `Total Saldo ${isSanduka ? 'Sanduka' : 'Organisasi'}`,
       value: saldo,
-      icon: isSanduka ? <FaWallet className="text-white text-2xl" /> : <FaMoneyBillWave className="text-white text-2xl" />,
+      icon: isSanduka ? <FaWallet className="text-white text-lg sm:text-2xl" /> : <FaMoneyBillWave className="text-white text-lg sm:text-2xl" />,
       gradient: isSanduka ? "from-emerald-500 to-teal-600" : "from-blue-600 to-indigo-700",
     },
     {
       title: "Total Pemasukan",
       value: pemasukan,
-      icon: <FaMoneyBillWave className="text-white text-2xl" />,
+      icon: <FaMoneyBillWave className="text-white text-lg sm:text-2xl" />,
       gradient: isSanduka ? "from-blue-500 to-indigo-600" : "from-cyan-500 to-blue-600",
     },
     {
       title: "Total Pengeluaran",
       value: pengeluaran,
-      icon: <FaArrowDown className="text-white text-2xl" />,
+      icon: <FaArrowDown className="text-white text-lg sm:text-2xl" />,
       gradient: "from-rose-500 to-pink-600",
     },
   ];
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6 mb-6 md:mb-8">
       {cards.map((card, index) => (
         <motion.div
           key={`${type}-${index}`}
@@ -50,25 +50,25 @@ const SummaryCards = ({ saldo, pemasukan, pengeluaran, loading, type }) => {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: index * 0.1 }}
           whileHover={{ scale: 1.02 }}
-          className={`relative overflow-hidden rounded-3xl p-6 shadow-xl bg-gradient-to-br ${card.gradient}`}
+          className={`relative overflow-hidden rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xl bg-gradient-to-br ${card.gradient} ${index === 2 ? "sm:col-span-2 lg:col-span-1" : ""}`}
         >
           {/* Decorative background circle */}
           <div className="absolute -right-4 -top-4 w-24 h-24 bg-white opacity-10 rounded-full blur-2xl" />
-          
-          <div className="flex justify-between items-start h-full min-h-[80px]">
-            <div>
-              <p className="text-white/80 text-[10px] font-bold mb-1 uppercase tracking-widest">
+
+          <div className="relative flex justify-between items-start gap-3 h-full min-h-[64px] sm:min-h-[80px]">
+            <div className="min-w-0">
+              <p className="text-white/90 text-xs font-semibold mb-1.5 uppercase tracking-wider">
                 {card.title}
               </p>
-              <h3 className="text-white text-2xl font-bold">
+              <h3 className="text-white text-xl sm:text-2xl font-bold break-words">
                 {loading ? (
-                  <div className="h-8 w-32 bg-white/20 animate-pulse rounded-lg" />
+                  <div className="h-7 sm:h-8 w-32 bg-white/20 animate-pulse rounded-lg" />
                 ) : (
                   formatCurrency(card.value)
                 )}
               </h3>
             </div>
-            <div className="p-3 bg-white/20 backdrop-blur-md rounded-2xl shadow-inner">
+            <div className="p-2.5 sm:p-3 bg-white/20 backdrop-blur-md rounded-2xl shadow-inner shrink-0">
               {card.icon}
             </div>
           </div>

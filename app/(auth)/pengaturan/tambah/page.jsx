@@ -241,7 +241,7 @@ const Page = () => {
           <main className="min-h-screen bg-gray-50 p-4 md:p-6">
             <nav className=" mt-6">
               <ul className="flex flex-wrap space-x-4 md:space-x-6">
-                {sessionStorage.getItem("role") === "SUPERADMIN" && (
+                {["SUPERADMIN", "ADMIN"].includes(sessionStorage.getItem("role")) && (
                   <li>
                     <Link
                       href="/pengaturan/user"

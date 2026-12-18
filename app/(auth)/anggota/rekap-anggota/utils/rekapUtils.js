@@ -1,39 +1,80 @@
+// Backend mengirim waktu dalam UTC (server dan JVM memakai Etc/UTC).
+// Konversi ke WIB (Asia/Jakarta, UTC+7) sebelum ditampilkan.
+const BASE_TZ_IS_UTC = true;
+
+const WIB_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Jakarta",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+});
+
+const formatWibDate = (date) => {
+    if (!(date instanceof Date) || isNaN(date.getTime())) return "-";
+    const parts = {};
+    for (const p of WIB_FORMATTER.formatToParts(date)) {
+        if (p.type !== "literal") parts[p.type] = p.value;
+    }
+    const hh = parts.hour === "24" ? "00" : parts.hour;
+    return `${parts.day}-${parts.month}-${parts.year} ${hh}:${parts.minute}:${parts.second}`;
+};
+
+const parseAsUtc = (y, m, d, hh, mm, ss, ms) =>
+    new Date(Date.UTC(
+        Number(y),
+        Number(m) - 1,
+        Number(d),
+        Number(hh) || 0,
+        Number(mm) || 0,
+        Number(ss) || 0,
+        Number(ms) || 0
+    ));
+
+const renderDateTime = (y, m, d, hh, mm, ss, ms) => {
+    if (!BASE_TZ_IS_UTC) {
+        const p = (v) => String(v ?? 0).padStart(2, "0");
+        return `${p(d)}-${p(m)}-${String(y)} ${p(hh)}:${p(mm)}:${p(ss)}`;
+    }
+    return formatWibDate(parseAsUtc(y, m, d, hh, mm, ss, ms));
+};
+
 export const formatDateTime = (timestamp) => {
-  if (!timestamp) return "-";
-  if (Array.isArray(timestamp)) {
-    if (timestamp.length < 3) return "-";
-    const [year, month, day, hour = 0, min = 0, sec = 0] = timestamp;
-    const d = String(day).padStart(2, "0");
-    const m = String(month).padStart(2, "0");
-    const y = String(year);
-    const hh = String(hour).padStart(2, "0");
-    const mm = String(min).padStart(2, "0");
-    const ss = String(sec).padStart(2, "0");
-    return `${d}-${m}-${y} ${hh}:${mm}:${ss}`;
-  }
-  const str = String(timestamp).trim();
-  if (!str || str === "-") return "-";
-  const ymdMatch = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/.exec(str);
-  if (ymdMatch) {
-    const [, y, m, d, hh, mm, ss = "00"] = ymdMatch;
-    return `${d.padStart(2, "0")}-${m.padStart(2, "0")}-${y} ${hh.padStart(2, "0")}:${mm.padStart(2, "0")}:${ss.padStart(2, "0")}`;
-  }
-  const dmyMatch = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/.exec(str);
-  if (dmyMatch) {
-    const [, d, m, y, hh, mm, ss = "00"] = dmyMatch;
-    return `${d.padStart(2, "0")}-${m.padStart(2, "0")}-${y} ${hh.padStart(2, "0")}:${mm.padStart(2, "0")}:${ss.padStart(2, "0")}`;
-  }
-  const date = new Date(str);
-  if (!isNaN(date.getTime())) {
-    const day = String(date.getDate()).padStart(2, "0");
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const year = date.getFullYear();
-    const hh = String(date.getHours()).padStart(2, "0");
-    const mm = String(date.getMinutes()).padStart(2, "0");
-    const ss = String(date.getSeconds()).padStart(2, "0");
-    return `${day}-${month}-${year} ${hh}:${mm}:${ss}`;
-  }
-  return str;
+    if (!timestamp) return "-";
+    if (Array.isArray(timestamp)) {
+        if (timestamp.length < 3) return "-";
+        const [year, month, day, hour = 0, min = 0, sec = 0, ms = 0] = timestamp;
+        return renderDateTime(year, month, day, hour, min, sec, ms);
+    }
+    if (timestamp instanceof Date) {
+        return formatWibDate(timestamp);
+    }
+    const str = String(timestamp).trim();
+    if (!str || str === "-") return "-";
+
+    // String dengan zona eksplisit (Z / +07:00) -> hormati zona aslinya.
+    if (/[zZ]|[+-]\d{2}:?\d{2}$/.test(str)) {
+        const parsed = new Date(str);
+        if (!isNaN(parsed.getTime())) return formatWibDate(parsed);
+    }
+
+    const ymd = /^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\.(\d{1,3}))?)?/.exec(str);
+    if (ymd) {
+        const [, y, m, d, hh = 0, mm = 0, ss = 0, ms = 0] = ymd;
+        return renderDateTime(y, m, d, hh, mm, ss, ms);
+    }
+    const dmy = /^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[T\s](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?:\.(\d{1,3}))?)?/.exec(str);
+    if (dmy) {
+        const [, d, m, y, hh = 0, mm = 0, ss = 0, ms = 0] = dmy;
+        return renderDateTime(y, m, d, hh, mm, ss, ms);
+    }
+
+    const parsed = new Date(str);
+    if (!isNaN(parsed.getTime())) return formatWibDate(parsed);
+    return str;
 };
 
 export const formatTanggal = (timestamp, format = "DMY") => {

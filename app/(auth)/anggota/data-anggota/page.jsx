@@ -1,7 +1,7 @@
 "use client";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faCheckCircle,
@@ -30,6 +30,28 @@ import {
   FaCheckCircle,
   FaExclamationCircle,
   FaTimesCircle,
+  FaHistory,
+  FaUsers,
+  FaSearch,
+  FaFilter,
+  FaPrint,
+  FaChevronDown,
+  FaChevronLeft,
+  FaChevronRight,
+  FaAngleDoubleLeft,
+  FaAngleDoubleRight,
+  FaCheck,
+  FaPlus,
+  FaMinus,
+  FaMapMarkerAlt,
+  FaBuilding,
+  FaBriefcase,
+  FaIdCard,
+  FaTrashAlt,
+  FaFileInvoiceDollar,
+  FaSort,
+  FaSortUp,
+  FaSortDown,
 } from "react-icons/fa";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -40,6 +62,125 @@ const MapComponent = dynamic(
     ssr: false,
   },
 );
+
+const ACTION_ICON_STYLE = { width: 14, height: 14, flexShrink: 0 };
+const ACTION_BTN =
+  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-0 p-0 text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 focus-visible:ring-offset-2";
+const ACTION_BTN_DISABLED =
+  "inline-flex h-8 w-8 shrink-0 cursor-not-allowed items-center justify-center rounded-lg border-0 bg-slate-200 p-0 text-slate-400 opacity-70";
+
+const trimText = (value) =>
+  typeof value === "string" ? value.trim() : value ?? "";
+
+const padHistoryNumber = (value) => String(value).padStart(2, "0");
+
+const getHistoryTimestamp = (date = new Date()) => ({
+  hari: date.toLocaleDateString("id-ID", { weekday: "long" }),
+  tanggal: `${date.getFullYear()}-${padHistoryNumber(
+    date.getMonth() + 1,
+  )}-${padHistoryNumber(date.getDate())}`,
+  jam: `${padHistoryNumber(date.getHours())}:${padHistoryNumber(
+    date.getMinutes(),
+  )}:${padHistoryNumber(date.getSeconds())}`,
+  bulan: date.toLocaleDateString("id-ID", { month: "long" }),
+  tahun: date.getFullYear(),
+});
+
+const limitHistoryText = (value, maxLength) => {
+  const text = String(value ?? "").trim();
+  const safe = text && text !== "null" && text !== "undefined" ? text : "-";
+  return maxLength ? safe.slice(0, maxLength) : safe;
+};
+
+const buildMemberHistoryData = (member, options = {}) => {
+  const now = getHistoryTimestamp();
+  const role =
+    typeof window !== "undefined" ? sessionStorage.getItem("role") : "";
+  const sessionUser =
+    typeof window !== "undefined" ? sessionStorage.getItem("nama") : "";
+  const memberName =
+    member?.namaLengkap ||
+    member?.namaAnggota ||
+    member?.nama ||
+    options.nama ||
+    "-";
+  const memberNpa = member?.npaPgri || member?.npa || options.npa || "-";
+  const memberCabang = member?.cabang || options.cabang || "-";
+  const actor = role === "USER" ? memberName : sessionUser || memberName || "-";
+
+  return {
+    hari: now.hari,
+    tanggal: now.tanggal,
+    jam: now.jam,
+    npa: limitHistoryText(memberNpa, 20),
+    nama: limitHistoryText(memberName, 100),
+    cabang: limitHistoryText(memberCabang, 50),
+    uraian: options.uraian || "Perubahan Data Anggota",
+    masuk: limitHistoryText(options.masuk ?? "-", 30),
+    keluar: limitHistoryText(options.keluar ?? "-", 30),
+    bulan: now.bulan,
+    tahun: now.tahun,
+    cabang_ke_2: limitHistoryText(options.cabang_ke_2 ?? "-", 50),
+    unit_kerja: limitHistoryText(
+      options.unit_kerja ?? member?.unitKerja ?? "-",
+      100,
+    ),
+    unit_kerja_ke_2: limitHistoryText(options.unit_kerja_ke_2 ?? "-", 100),
+    user: limitHistoryText(actor, 50),
+    keterangan: options.keterangan ? String(options.keterangan) : null,
+  };
+};
+
+const recordMemberHistory = async (member, options = {}) => {
+  try {
+    await GlobalApi.createHistoryData(
+      buildMemberHistoryData(member, options),
+    );
+    return true;
+  } catch (error) {
+    console.error("Gagal mencatat riwayat perubahan anggota:", error);
+    toast.error("Perubahan tersimpan, tetapi riwayat gagal dicatat.");
+    return false;
+  }
+};
+
+const getMemberForHistory = async (userId) => {
+  if (!userId) return null;
+  try {
+    return await GlobalApi.getUserById(userId);
+  } catch (error) {
+    console.error("Gagal mengambil data anggota untuk riwayat:", error);
+    return null;
+  }
+};
+
+const cleanPhoneNumber = (phone) => {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+  if (digits.startsWith("62")) return digits;
+  if (digits.startsWith("8")) return `62${digits}`;
+  return digits;
+};
+
+const hasValidCoordinates = (latitude, longitude) => {
+  if (latitude === null || latitude === undefined || latitude === "") return false;
+  if (longitude === null || longitude === undefined || longitude === "") return false;
+  const lat = Number(latitude);
+  const lng = Number(longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  return !(lat === 0 && lng === 0);
+};
+
+const formatCoordinate = (value) => Number(value).toFixed(6);
+
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 const DataAnggota = () => {
   const [selectedRow, setSelectedRow] = useState(null);
@@ -58,13 +199,14 @@ const DataAnggota = () => {
   const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(0);
   const [fotoBase64, setFotoBase64] = useState("");
-  const [setSelectedRowIndex] = useState(null);
+  const [selectedRowIndex, setSelectedRowIndex] = useState(null);
   const [nama, setNama] = useState("");
   const [status, setStatus] = React.useState("Aktif");
   const [role, setRole] = useState("");
   const [totalElements, setTotalElements] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [filesByNip, setFilesByNip] = useState([]);
+  const requestIdRef = useRef(0);
 
   const fetchDataAnggota = async (
     page = 0,
@@ -75,6 +217,14 @@ const DataAnggota = () => {
     statusKeanggotaan = "Aktif",
     updateTableState = true,
   ) => {
+    const requestId = ++requestIdRef.current;
+    const normalizedCabang =
+      typeof cabang === "string" ? cabang.trim() : cabang;
+    const normalizedUnitKerja =
+      typeof unitKerja === "string" ? unitKerja.trim() : unitKerja;
+    const normalizedKeyword =
+      typeof keyword === "string" ? keyword.trim() : keyword;
+
     if (updateTableState) {
       setLoading(true);
     }
@@ -83,15 +233,19 @@ const DataAnggota = () => {
       const response = await GlobalApi.getAllAnggota(
         page,
         size,
-        cabang,
-        unitKerja,
-        keyword,
+        normalizedCabang,
+        normalizedUnitKerja,
+        normalizedKeyword,
         statusKeanggotaan,
       );
 
-      const fetchedData = response.content;
+      const fetchedData = response.content || [];
       const fotoBase64Array = [];
       const filesByNipArray = [];
+
+      if (requestId !== requestIdRef.current) {
+        return fetchedData;
+      }
 
       if (fetchedData && fetchedData.length > 0) {
         fetchedData.forEach((item) => {
@@ -125,21 +279,23 @@ const DataAnggota = () => {
         console.warn("No data found.");
       }
 
+      if (requestId !== requestIdRef.current) {
+        return fetchedData;
+      }
+
       if (updateTableState) {
-        setAnggotaData(fetchedData || []);
+        setAnggotaData(fetchedData);
         setFotoBase64(fotoBase64Array);
         setTotalPages(response.totalPages || 0);
         setTotalElements(response.totalElements || 0);
         setFilesByNip(filesByNipArray);
-      }
-
-      if (updateTableState) {
         setLoading(false);
       }
-      return fetchedData || [];
+
+      return fetchedData;
     } catch (error) {
       console.error("Error fetching anggota data:", error);
-      if (updateTableState) {
+      if (updateTableState && requestId === requestIdRef.current) {
         setLoading(false);
       }
     }
@@ -230,7 +386,7 @@ const DataAnggota = () => {
         }
 
         const sidebarState = localStorage.getItem("isSidebarOpen") === "true";
-        setIsSidebarOpen(sidebarState);
+        setIsSidebarOpen(window.innerWidth <= 768 ? false : sidebarState);
 
         const handleResize = () => {
           setIsMobile(window.innerWidth <= 768);
@@ -256,6 +412,7 @@ const DataAnggota = () => {
 
   const handleClosePopup = () => {
     setSelectedRow(null);
+    setSelectedRowIndex(null);
   };
 
   const toggleSidebar = () => {
@@ -301,25 +458,43 @@ const DataAnggota = () => {
     );
   };
 
-  const formatDate = (dateArray) => {
-    if (!Array.isArray(dateArray) || dateArray.length !== 3) {
+  const formatDate = (dateValue) => {
+    if (!dateValue) {
       return "-";
     }
 
-    const [year, month, day] = dateArray;
-    const formattedDay = String(day).padStart(2, "0");
-    const formattedMonth = String(month).padStart(2, "0");
-    return `${formattedDay}-${formattedMonth}-${year}`;
+    if (Array.isArray(dateValue)) {
+      if (dateValue.length < 3) return "-";
+      const [year, month, day] = dateValue.map(Number);
+      if ([year, month, day].some((part) => Number.isNaN(part))) return "-";
+      const formattedDay = String(day).padStart(2, "0");
+      const formattedMonth = String(month).padStart(2, "0");
+      return `${formattedDay}-${formattedMonth}-${year}`;
+    }
+
+    const parsed = new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) return "-";
+    const formattedDay = String(parsed.getDate()).padStart(2, "0");
+    const formattedMonth = String(parsed.getMonth() + 1).padStart(2, "0");
+    return `${formattedDay}-${formattedMonth}-${parsed.getFullYear()}`;
   };
 
-  const calculateAge = (birthDateString) => {
-    const birthDate = new Date(birthDateString);
+  const calculateAge = (birthDate) => {
+    if (!birthDate) return "-";
+    let birthDateObj;
+    if (Array.isArray(birthDate) && birthDate.length >= 3) {
+      const [year, month, day] = birthDate.map(Number);
+      birthDateObj = new Date(year, month - 1, day);
+    } else {
+      birthDateObj = new Date(birthDate);
+    }
+    if (Number.isNaN(birthDateObj.getTime())) return "-";
     const today = new Date();
-    let age = today.getFullYear() - birthDate.getFullYear();
-    const monthDifference = today.getMonth() - birthDate.getMonth();
+    let age = today.getFullYear() - birthDateObj.getFullYear();
+    const monthDifference = today.getMonth() - birthDateObj.getMonth();
     if (
       monthDifference < 0 ||
-      (monthDifference === 0 && today.getDate() < birthDate.getDate())
+      (monthDifference === 0 && today.getDate() < birthDateObj.getDate())
     ) {
       age--;
     }
@@ -351,6 +526,7 @@ const DataAnggota = () => {
   const handleStatusChange = (e) => {
     const newStatus = e.target.value;
     setStatus(newStatus);
+    setCurrentPage(0);
     fetchDataAnggota(
       0,
       pageSize,
@@ -436,88 +612,224 @@ const DataAnggota = () => {
 
       const titleCabang = printCabang !== "" ? `Cabang ${printCabang}` : "Semua Cabang";
 
+      // Samakan urutan default dengan tabel (Nama A-Z)
+      filteredDataForPrint.sort((a, b) =>
+        String(trimText(a.namaLengkap) || "").localeCompare(
+          String(trimText(b.namaLengkap) || ""),
+          "id",
+          { numeric: true, sensitivity: "base" },
+        ),
+      );
+
       let rowsHtml = "";
       filteredDataForPrint.forEach((item, index) => {
+        const nama = trimText(item.namaLengkap) || "-";
+        const npa = trimText(item.npaPgri) || "-";
+        const jabatan = trimText(item.jabatan);
+        const nip = trimText(item.nip);
+        const hasNip = nip && nip !== "0";
 
-        let imgTag = "";
+        let imgTag = "<span class='muted'>-</span>";
         if (item.foto) {
           try {
             const decodedString = atob(item.foto);
-            imgTag = "<img src='data:image/jpeg;base64," + decodedString + "' alt='foto' width='50' height='50' decoding='async' style='object-fit:cover; border-radius:4px; border:1px solid #ccc;'/>";
+            imgTag =
+              "<img src='data:image/jpeg;base64," +
+              decodedString +
+              "' alt='foto' width='52' height='52' decoding='async' style='width:52px; height:52px; object-fit:cover; border-radius:6px; border:1px solid #cbd5e1;'/>";
           } catch (e) {
-            imgTag = "-";
+            imgTag = "<span class='muted'>-</span>";
           }
-        } else {
-          imgTag = "-";
         }
 
-        const tglLahir = item.tanggalLahir ? formatDate(item.tanggalLahir) : "-";
+        const tglLahir = formatDate(item.tanggalLahir);
+        const umur = calculateAge(item.tanggalLahir);
 
         let tglPensiun = "-";
         if (item.prediksiPensiun) {
           try {
-            tglPensiun = typeof formatRetirementDate === "function"
-              ? formatRetirementDate(item.prediksiPensiun)
-              : item.prediksiPensiun;
+            tglPensiun =
+              typeof formatRetirementDate === "function"
+                ? formatRetirementDate(item.prediksiPensiun)
+                : item.prediksiPensiun;
           } catch (e) {
             tglPensiun = item.prediksiPensiun;
           }
         }
 
-        const updateAtStr = (item.updatedAt && item.updatedAt.length >= 3) ? item.updatedAt[2] + "-" + item.updatedAt[1] + "-" + item.updatedAt[0] : "-";
+        const updateAtStr =
+          item.updatedAt && item.updatedAt.length >= 3
+            ? `${String(item.updatedAt[2]).padStart(2, "0")}-${String(
+                item.updatedAt[1],
+              ).padStart(2, "0")}-${item.updatedAt[0]}`
+            : "";
 
-        const alamatStr = item.alamat ? item.alamat : "-";
+        const isActiveMember =
+          String(item.statusKeanggotaan || "").trim().toLowerCase() === "aktif";
+        const isDaspenVerified =
+          item.pesertaDaspen === "Ya" ||
+          (filesByNip || []).find(
+            (file) => String(file?.nip) === String(item.nip),
+          )?.verifikasi === true;
+        const locationValid = hasValidCoordinates(
+          item.latitude,
+          item.longitude,
+        );
 
-        rowsHtml += "<tr>" +
-          "<td style='text-align:center;'>" + (index + 1) + "</td>" +
-          "<td>" +
-          "<div>" + (item.cabang || "-") + ",</div>" +
-          "<div>" + (item.unitKerja || "-") + "</div>" +
+        rowsHtml +=
+          "<tr>" +
+          "<td class='center'>" +
+          (index + 1) +
           "</td>" +
-          "<td style='text-align:center;'>" + imgTag + "</td>" +
-          "<td>" +
-          "<div class='font-bold'>" + (item.namaLengkap || "-") + "</div>" +
-          "<div>NPA: " + (item.npaPgri || "-") + "</div>" +
+          "<td class='center'>" +
+          "<div>" +
+          imgTag +
+          "</div>" +
+          (updateAtStr
+            ? "<div class='muted tiny' style='margin-top:3px; white-space:nowrap;'>Update: " +
+              updateAtStr +
+              "</div>"
+            : "") +
           "</td>" +
           "<td>" +
-          "<div>" + tglLahir + " " + (item.nip || "") + ",</div>" +
-          "<div>" + (item.jabatan || "-") + "</div>" +
-          "<div>Pensiun: " + tglPensiun + "</div>" +
+          "<div class='fw-bold name'>" +
+          escapeHtml(nama) +
+          "</div>" +
+          "<div class='small muted'>NPA " +
+          escapeHtml(npa) +
+          (jabatan ? " &bull; " + escapeHtml(jabatan) : "") +
+          "</div>" +
+          "<span class='badge " +
+          (hasNip ? "badge-green" : "badge-red") +
+          "'>" +
+          (hasNip ? "NIP " + escapeHtml(nip) : "Tidak Terdaftar Daspen") +
+          "</span>" +
           "</td>" +
-          "<td>" +
-          "<div style='font-weight:bold;'>" + (item.statusKeanggotaan ? item.statusKeanggotaan : "-") + "</div>" +
-          "<div style='font-size:10px; margin-top:4px;'>Alamat: " + alamatStr + "</div>" +
+          "<td class='small'>" +
+          "<div class='fw-semibold text-dark'>" +
+          escapeHtml(trimText(item.tempatLahir) || "-") +
+          "</div>" +
+          "<div>" +
+          tglLahir +
+          "</div>" +
+          "<span class='badge badge-blue'>" +
+          escapeHtml(umur) +
+          "</span>" +
+          "<div class='muted' style='margin-top:3px;'>Pensiun: <span class='fw-semibold text-dark'>" +
+          escapeHtml(tglPensiun) +
+          "</span></div>" +
+          "</td>" +
+          "<td class='small'>" +
+          "<div class='fw-semibold text-dark'>" +
+          escapeHtml(trimText(item.cabang) || "-") +
+          "</div>" +
+          "<div>" +
+          escapeHtml(trimText(item.unitKerja) || "-") +
+          "</div>" +
+          "<div class='muted'>No. Rekening: <span class='fw-semibold text-dark'>" +
+          escapeHtml(trimText(item.nomorRekening) || "-") +
+          "</span></div>" +
+          "<span class='badge badge-gray'>" +
+          escapeHtml(item.pangkatGolongan || "-") +
+          "</span>" +
+          "</td>" +
+          "<td class='center small'>" +
+          "<div><span class='badge " +
+          (isActiveMember ? "badge-green" : "badge-red") +
+          "'>" +
+          escapeHtml(item.statusKeanggotaan || "-") +
+          "</span></div>" +
+          "<div style='margin-top:4px;'><span class='badge " +
+          (isDaspenVerified ? "badge-green" : "badge-red") +
+          "'>" +
+          (isDaspenVerified
+            ? "Terdaftar Daspen"
+            : "Belum Terdaftar Daspen") +
+          "</span></div>" +
+          "<div style='margin-top:5px;'>" +
+          (locationValid
+            ? "<span class='loc'>Lokasi: " +
+              formatCoordinate(item.latitude) +
+              ", " +
+              formatCoordinate(item.longitude) +
+              "</span>"
+            : "<span class='muted'>Lokasi belum tersedia</span>") +
+          "</div>" +
           "</td>" +
           "</tr>";
+      });
+
+      const filterInfo = [
+        printCabang ? `Cabang: ${printCabang}` : null,
+        printUnitKerja ? `Unit Kerja: ${printUnitKerja}` : null,
+        printStatus ? `Status: ${printStatus}` : null,
+        printKeyword ? `Pencarian: ${printKeyword}` : null,
+      ]
+        .filter(Boolean)
+        .join(" • ");
+      const printedAt = new Date().toLocaleString("id-ID", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
       });
 
       const htmlContent = `
         <html>
           <head>
-            <title>Data Anggota</title>
+            <meta charset="utf-8" />
+            <title>Data Anggota ${escapeHtml(titleCabang)}</title>
             <style>
-              body { font-family: Arial, sans-serif; margin: 20px; }
-              .title, .subtitle { text-align: center; margin-bottom: 10px; }
-              .title { font-size: 28px; font-weight: bold; color: #00796b; }
-              .subtitle { font-size: 20px; font-weight: normal; color: #555; }
-              table { width: 100%; border-collapse: collapse; border: 1px solid #ccc; }
-              th, td { padding: 8px; border: 1px solid #ccc; font-size: 12px;}
-              .header-row th { text-align: center; background-color: #f3f4f6; font-size: 12px; }
-              .font-bold { font-weight: bold; }
+              @page { size: A4 landscape; margin: 10mm; }
+              * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+              body { font-family: Arial, Helvetica, sans-serif; margin: 0; color: #334155; }
+              .title { text-align: center; font-size: 22px; font-weight: 800; color: #0f766e; margin: 0 0 4px; }
+              .subtitle { text-align: center; font-size: 12px; color: #475569; margin-bottom: 2px; font-weight: 600; }
+              .meta { text-align: center; font-size: 10px; color: #64748b; margin-bottom: 10px; }
+              table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+              thead { display: table-header-group; }
+              tr { page-break-inside: avoid; break-inside: avoid; }
+              th { background: #0f766e; color: #ffffff; border: 1px solid #0f766e; padding: 7px 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; text-align: center; }
+              td { border: 1px solid #cbd5e1; padding: 6px; vertical-align: middle; font-size: 10px; line-height: 1.35; }
+              tbody tr:nth-child(even) td { background: #f8fafc; }
+              .center { text-align: center; }
+              .small { font-size: 10px; }
+              .tiny { font-size: 8px; }
+              .muted { color: #64748b; }
+              .text-dark { color: #0f172a; }
+              .fw-bold { font-weight: 800; }
+              .fw-semibold { font-weight: 600; }
+              .name { font-size: 11px; color: #0f172a; margin-bottom: 2px; }
+              .badge { display: inline-block; margin-top: 3px; padding: 1px 6px; border-radius: 999px; font-size: 8.5px; font-weight: 700; border: 1px solid transparent; }
+              .badge-green { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
+              .badge-red { background: #ffe4e6; color: #9f1239; border-color: #fecdd3; }
+              .badge-blue { background: #dbeafe; color: #1d4ed8; border-color: #bfdbfe; }
+              .badge-gray { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+              .loc { color: #0f766e; font-weight: 600; word-break: break-word; }
             </style>
           </head>
           <body>
-            <div class="title">Data Anggota ${titleCabang}</div>
+            <div class="title">Data Anggota ${escapeHtml(titleCabang)}</div>
             <div class="subtitle">Jumlah Anggota: ${filteredDataForPrint.length}</div>
+            <div class="meta">${filterInfo ? escapeHtml(filterInfo) + " • " : ""}Dicetak: ${escapeHtml(printedAt)}</div>
             <table>
+              <colgroup>
+                <col style="width: 4%;" />
+                <col style="width: 9%;" />
+                <col style="width: 24%;" />
+                <col style="width: 17%;" />
+                <col style="width: 21%;" />
+                <col style="width: 25%;" />
+              </colgroup>
               <thead>
-                <tr class="header-row">
-                  <th style="width: 5%;">No</th>
-                  <th style="width: 20%;">Unit Kerja</th>
-                  <th style="width: 10%;">Foto</th>
-                  <th style="width: 25%;">Nama</th>
-                  <th style="width: 20%;">Tanggal Lahir</th>
-                  <th style="width: 20%;">Keterangan</th>
+                <tr>
+                  <th>No</th>
+                  <th>Foto</th>
+                  <th>Nama</th>
+                  <th>Tanggal Lahir</th>
+                  <th>Unit Kerja</th>
+                  <th>Keterangan</th>
                 </tr>
               </thead>
               <tbody>
@@ -552,99 +864,180 @@ const DataAnggota = () => {
     }
   };
 
+  const resolveSelectedMember = (rowId) =>
+    anggotaData.find((item) => String(item.id) === String(rowId)) ||
+    selectedRow;
+
+  const handleVerifyUserClick = async (rowId) => {
+    const member = resolveSelectedMember(rowId);
+    try {
+      await GlobalApi.verifyUser(rowId);
+      await recordMemberHistory(member, {
+        uraian: "Verifikasi Anggota",
+        keterangan: "Anggota sudah diverifikasi",
+        masuk: member?.cabang || "-",
+      });
+      toast.success("Anggota berhasil diverifikasi");
+      handleClosePopup();
+      await fetchDataAnggota(
+        currentPage,
+        pageSize,
+        selectedCabang,
+        selectedUnitKerja,
+        nama,
+        status,
+      );
+    } catch (error) {
+      console.error("Gagal memverifikasi anggota:", error);
+      toast.error("Gagal memverifikasi anggota");
+    }
+  };
+
+  const handleRejectUserClick = async (rowId) => {
+    const member = resolveSelectedMember(rowId);
+    try {
+      await GlobalApi.RejectUser(rowId);
+      await recordMemberHistory(member, {
+        uraian: "Verifikasi Anggota Ditolak",
+        keterangan: "Verifikasi anggota ditolak dan data anggota dihapus",
+      });
+      toast.success("Verifikasi anggota berhasil ditolak");
+      handleClosePopup();
+      await fetchDataAnggota(
+        currentPage,
+        pageSize,
+        selectedCabang,
+        selectedUnitKerja,
+        nama,
+        status,
+      );
+    } catch (error) {
+      console.error("Gagal menolak verifikasi anggota:", error);
+      toast.error("Gagal menolak verifikasi anggota");
+    }
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-gray-100">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-slate-100 text-slate-800">
       <Toaster
         toastOptions={{
           style: {
-            marginTop: "16%",
-            fontSize: "1.75rem",
-            padding: "10px",
-            width: "80%",
-            maxWidth: "700px",
-            height: "50%",
-            maxHeight: "400px",
-            transform: "translate(-50%, -50%)",
-            textAlign: "center",
-            zIndex: 9999,
+            marginTop: "4.5rem",
+            fontSize: "14px",
+            fontWeight: 500,
+            padding: "10px 16px",
+            borderRadius: "12px",
+            boxShadow: "0 12px 30px -8px rgba(15, 118, 110, 0.35)",
             backgroundColor: "#fff",
-            borderRadius: "8px",
-            boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
+            color: "#0f172a",
+            zIndex: 9999,
           },
           success: {
             style: {
-              background: "white",
-              color: "black",
+              background: "#fff",
+              color: "#0f172a",
             },
           },
           error: {
             style: {
-              background: "white",
-              color: "black",
+              background: "#fff",
+              color: "#0f172a",
             },
           },
         }}
       />
       {isMobile ? <HeaderMobile /> : <HeaderMenu />}
-      <div>
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
-        <div
-          className={`flex-1 transition-all duration-300 ease-in-out ${isSidebarOpen ? "ml-64" : "ml-0"
-            }`}
-        >
-          <div className="container mx-auto p-4 md:p-6">
-            <FilterSection
-              cabang={cabang}
-              unitKerja={filteredUnitKerja}
-              selectedCabang={selectedCabang}
-              handleCabangChange={handleCabangChange}
-              handleUnitKerjaChange={handleUnitKerjaChange}
-              handleSearchClick={handleSearchClick}
-              handleNamaChange={handleNamaChange}
-              nama={nama}
-              handleStatusChange={handleStatusChange}
-              status={status}
-              role={role}
-              handlePrint={handlePrint}
-              totalElements={totalElements}
-              isLoading={isLoading}
-              pageSize={pageSize}
-              handleSizeChange={handleSizeChange}
-            />
+      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
 
-            <div className="overflow-x-auto mt-8">
-              <DataTable
-                anggotaData={anggotaData}
-                formatDate={formatDate}
-                calculateAge={calculateAge}
-                handleEditClick={handleEditClick}
-                handlePindahCabangUnit={handlePindahCabangUnit}
-                formatRetirementDate={formatRetirementDate}
-                handleUserClick={handleUserClick}
-                fotoBase64={fotoBase64}
-                loading={loading}
-                currentPage={currentPage}
-                pageSize={pageSize}
-                filesByNip={filesByNip}
-                fetchDataAnggota={fetchDataAnggota}
-              />
+      <div
+        className={`w-full transition-all duration-300 ease-in-out ${
+          isSidebarOpen ? "md:ml-64 md:w-[calc(100%-16rem)]" : "ml-0"
+        }`}
+      >
+        <main className="w-full px-3 pb-10 pt-16 sm:px-4 md:px-4 md:pt-20 lg:px-4">
+          {/* Page Header */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-4 shadow-sm sm:px-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-md shadow-teal-600/20">
+                <FaUsers className="h-5 w-5" />
+              </div>
+              <div className="min-w-0">
+                <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+                  Data Anggota
+                </h1>
+                <p className="truncate text-xs text-slate-500 sm:text-sm">
+                  Kelola dan pantau data anggota PGRI Kabupaten Jepara
+                </p>
+              </div>
             </div>
-
-            <Pagination
-              currentPage={currentPage}
-              totalPages={totalPages}
-              onPageChange={handlePageChange}
-              onSizeChange={handleSizeChange}
-              pageSize={pageSize}
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-100 bg-teal-50 px-3 py-1.5 text-xs font-bold text-teal-700">
+                <FaUsers className="h-3 w-3" />
+                {totalElements} Anggota
+              </span>
+              {role && (
+                <span className="hidden rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 sm:inline-flex">
+                  {role}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+
+          <FilterSection
+            cabang={cabang}
+            unitKerja={filteredUnitKerja}
+            selectedCabang={selectedCabang}
+            selectedUnitKerja={selectedUnitKerja}
+            handleCabangChange={handleCabangChange}
+            handleUnitKerjaChange={handleUnitKerjaChange}
+            handleSearchClick={handleSearchClick}
+            handleNamaChange={handleNamaChange}
+            nama={nama}
+            handleStatusChange={handleStatusChange}
+            status={status}
+            role={role}
+            handlePrint={handlePrint}
+            totalElements={totalElements}
+            isLoading={isLoading}
+            pageSize={pageSize}
+            handleSizeChange={handleSizeChange}
+          />
+
+          <DataTable
+            anggotaData={anggotaData}
+            formatDate={formatDate}
+            calculateAge={calculateAge}
+            handleEditClick={handleEditClick}
+            handlePindahCabangUnit={handlePindahCabangUnit}
+            formatRetirementDate={formatRetirementDate}
+            handleUserClick={handleUserClick}
+            fotoBase64={fotoBase64}
+            loading={loading}
+            currentPage={currentPage}
+            pageSize={pageSize}
+            filesByNip={filesByNip}
+            fetchDataAnggota={fetchDataAnggota}
+            selectedCabang={selectedCabang}
+            selectedUnitKerja={selectedUnitKerja}
+            nama={nama}
+            status={status}
+          />
+
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={handlePageChange}
+            onSizeChange={handleSizeChange}
+            pageSize={pageSize}
+          />
+        </main>
       </div>
       {selectedRow && (
         <PopupDetail
           selectedRow={selectedRow}
           handleClosePopup={handleClosePopup}
           fotoBase64={fotoBase64}
+          selectedRowIndex={selectedRowIndex}
           handleVerifyUserClick={handleVerifyUserClick}
           handleRejectUserClick={handleRejectUserClick}
         />
@@ -673,93 +1066,120 @@ const FilterSection = ({
   if (role === "USER") return null;
 
   return (
-    <div className="mb-6 mt-16 text-sm">
-      <div className="flex flex-wrap items-end gap-4 w-full">
-
-        <div className="w-full sm:w-auto">
-          <DropdownCabang
-            label="Cabang"
-            options={cabang}
-            selectedCabang={selectedCabang}
-            handleChange={handleCabangChange}
-          />
+    <section className="mb-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-sm font-bold text-slate-800">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+            <FaFilter className="h-3.5 w-3.5" />
+          </span>
+          Filter &amp; Pencarian
         </div>
+        <span className="text-xs text-slate-500">
+          Menampilkan{" "}
+          <span className="font-bold text-slate-700">{totalElements}</span>{" "}
+          anggota
+        </span>
+      </div>
 
-        <div className="w-full sm:w-auto">
-          <DropdownUnitKerja
-            label="Unit Kerja"
-            selectedCabang={selectedCabang}
-            selectedUnitKerja={selectedUnitKerja}
-            handleChange={handleUnitKerjaChange}
-          />
-        </div>
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <DropdownCabang
+          label="Cabang"
+          options={cabang}
+          selectedCabang={selectedCabang}
+          handleChange={handleCabangChange}
+        />
 
-        <div className="flex flex-col gap-2 w-full sm:w-auto">
-          <label htmlFor="searchInput" className="font-semibold text-gray-800">
+        <DropdownUnitKerja
+          label="Unit Kerja"
+          selectedCabang={selectedCabang}
+          selectedUnitKerja={selectedUnitKerja}
+          handleChange={handleUnitKerjaChange}
+        />
+
+        <div className="min-w-0">
+          <label
+            htmlFor="searchInput"
+            className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
+            <FaSearch className="text-[10px] text-teal-600" />
             Cari Anggota
           </label>
-          <input
-            className="shadow appearance-none border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline w-full sm:w-44"
-            type="text"
-            placeholder="Cari Anggota"
-            value={nama}
-            onChange={handleNamaChange}
-          />
+          <div className="relative">
+            <FaSearch className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400" />
+            <input
+              id="searchInput"
+              type="text"
+              placeholder="Nama, NPA, atau NIP..."
+              value={nama}
+              onChange={handleNamaChange}
+              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20"
+            />
+          </div>
         </div>
 
-        <div className="flex flex-col gap-2 w-full sm:w-auto">
-          <label htmlFor="statusInput" className="font-semibold text-gray-800">
+        <div className="min-w-0">
+          <label
+            htmlFor="statusInput"
+            className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600"
+          >
+            <FaUsers className="text-[10px] text-teal-600" />
             Status Anggota
           </label>
-          <select
-            className="shadow appearance-none border rounded py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline w-full sm:w-44"
-            value={status}
-            onChange={handleStatusChange}
-          >
-            <option value="Semua">Semua</option>
-            <option value="Aktif">Aktif</option>
-            <option value="Tidak Aktif">Tidak Aktif</option>
-            <option value="Pensiun">Pensiun</option>
-            <option value="Meninggal">Meninggal</option>
-          </select>
-        </div>
-
-        <div className="flex items-center h-[38px] w-full sm:w-auto">
-          <p className="font-semibold text-gray-700">
-            Jumlah Anggota : {totalElements}
-          </p>
-        </div>
-
-        <div className="flex flex-row items-center gap-4 w-full lg:w-auto lg:ml-auto mt-2 lg:mt-0">
-
-          {/* Show Entries */}
-          <div className="flex items-center gap-2">
-            <label className="text-sm font-semibold text-gray-700 whitespace-nowrap">
-              Show
-            </label>
+          <div className="relative">
             <select
-              className="border shadow-sm border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={pageSize}
-              onChange={(e) => handleSizeChange(Number(e.target.value))}
+              id="statusInput"
+              value={status}
+              onChange={handleStatusChange}
+              className="h-10 w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 px-3 pr-9 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20"
             >
-              <option value={10}>10</option>
-              <option value={50}>50</option>
-              <option value={100}>100</option>
-              <option value={150}>150</option>
-              <option value={200}>200</option>
+              <option value="Semua">Semua</option>
+              <option value="Aktif">Aktif</option>
+              <option value="Tidak Aktif">Tidak Aktif</option>
+              <option value="Pensiun">Pensiun</option>
+              <option value="Meninggal">Meninggal</option>
             </select>
+            <FaChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400" />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+        <p className="inline-flex items-center gap-2 text-xs font-medium text-slate-500 sm:text-sm">
+          <FaUsers className="text-teal-600" />
+          Jumlah Anggota:
+          <span className="font-bold text-slate-800">{totalElements}</span>
+        </p>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <label className="whitespace-nowrap text-xs font-semibold text-slate-500">
+              Tampilkan
+            </label>
+            <div className="relative">
+              <select
+                className="h-10 cursor-pointer appearance-none rounded-xl border border-slate-200 bg-slate-50 pl-3 pr-8 text-sm font-semibold text-slate-700 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20"
+                value={pageSize}
+                onChange={(e) => handleSizeChange(Number(e.target.value))}
+              >
+                <option value={10}>10</option>
+                <option value={50}>50</option>
+                <option value={100}>100</option>
+                <option value={150}>150</option>
+                <option value={200}>200</option>
+              </select>
+              <FaChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400" />
+            </div>
           </div>
 
-          {/* Tombol Cetak */}
           <Button
-            className="px-6 flex items-center justify-center shadow-sm"
-            variant="outline"
+            type="button"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border-0 bg-teal-600 px-5 text-sm font-semibold text-white shadow-sm shadow-teal-600/20 transition hover:bg-teal-700 active:scale-95 disabled:opacity-60"
             onClick={handlePrint}
             disabled={role === "USER" || isLoading}
           >
             {isLoading ? (
               <svg
-                className="animate-spin h-5 w-5 text-gray-800"
+                className="h-4 w-4 animate-spin text-white"
                 xmlns="http://www.w3.org/2000/svg"
                 fill="none"
                 viewBox="0 0 24 24"
@@ -779,13 +1199,15 @@ const FilterSection = ({
                 ></path>
               </svg>
             ) : (
-              "Cetak"
+              <>
+                <FaPrint className="h-3.5 w-3.5" />
+                Cetak
+              </>
             )}
           </Button>
         </div>
-
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -831,42 +1253,58 @@ const DropdownCabang = ({ label, options, selectedCabang, handleChange }) => {
   }, [selectedCabang]);
 
   return (
-    // PERBAIKAN: Tambahkan 'relative' di class ini
-    <div className="relative inline-block w-44" ref={dropdownRef}>
-      <label className="block mb-2 font-semibold text-gray-800">{label}</label>
-      <input
-        type="text"
-        className="border rounded-lg p-2 w-full bg-white shadow-sm"
-        placeholder={`Pilih ${label}`}
-        value={isDisabled ? sessionStorage.getItem("cabang") : query}
-        readOnly
-        onFocus={() => {
-          if (!isDisabled) {
-            setQuery("");
-            setShowDropdown(true);
-            setFilterQuery("");
-          }
-        }}
-        disabled={isDisabled}
-      />
+    <div className="relative w-full" ref={dropdownRef}>
+      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <FaBuilding className="text-[10px] text-teal-600" />
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          type="text"
+          className={`h-10 w-full cursor-pointer rounded-xl border border-slate-200 px-3 pr-9 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20 ${
+            isDisabled
+              ? "cursor-not-allowed bg-slate-100 text-slate-500"
+              : "bg-slate-50 text-slate-700"
+          }`}
+          placeholder={`Pilih ${label}`}
+          value={isDisabled ? sessionStorage.getItem("cabang") : query}
+          readOnly
+          onFocus={() => {
+            if (!isDisabled) {
+              setQuery("");
+              setShowDropdown(true);
+              setFilterQuery("");
+            }
+          }}
+          onClick={() => {
+            if (!isDisabled) {
+              setShowDropdown(true);
+            }
+          }}
+          disabled={isDisabled}
+        />
+        <FaChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400" />
+      </div>
 
       {showDropdown && !isDisabled && (
-        <div className="absolute z-10 border rounded-lg bg-white shadow-sm mt-1 w-full">
-          <ul className="max-h-44 overflow-y-auto">
-            <li className="py-2 px-2">
+        <div className="absolute left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+          <div className="border-b border-slate-100 p-2">
+            <div className="relative">
+              <FaSearch className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400" />
               <input
                 type="text"
-                className="w-full shadow border rounded py-2 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20"
                 placeholder={`Filter ${label}`}
                 value={filterQuery}
                 onChange={(e) => setFilterQuery(e.target.value)}
                 autoFocus
               />
-            </li>
-
+            </div>
+          </div>
+          <ul className="max-h-56 overflow-y-auto py-1 text-sm">
             <li
               key="default-option"
-              className="p-2 cursor-pointer hover:bg-gray-100 font-semibold text-gray-600"
+              className="cursor-pointer px-3 py-2 font-medium text-slate-500 transition hover:bg-slate-50"
               onClick={() => {
                 setQuery("");
                 handleChange("");
@@ -881,21 +1319,30 @@ const DropdownCabang = ({ label, options, selectedCabang, handleChange }) => {
               filteredOptions
                 .sort((a, b) => a.kecamatan.localeCompare(b.kecamatan, "id"))
                 .map((item) => (
-                <li
-                  key={item.idKecamatan}
-                  className="p-2 cursor-pointer hover:bg-gray-100"
-                  onClick={() => {
-                    setQuery(item.kecamatan);
-                    handleChange(item.kecamatan);
-                    setShowDropdown(false);
-                    setFilterQuery("");
-                  }}
-                >
-                  {item.kecamatan}
-                </li>
-              ))
+                  <li
+                    key={item.idKecamatan}
+                    className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-slate-700 transition hover:bg-teal-50 hover:text-teal-700 ${
+                      selectedCabang === item.kecamatan
+                        ? "bg-teal-50 font-semibold text-teal-700"
+                        : ""
+                    }`}
+                    onClick={() => {
+                      setQuery(item.kecamatan);
+                      handleChange(item.kecamatan);
+                      setShowDropdown(false);
+                      setFilterQuery("");
+                    }}
+                  >
+                    <span className="truncate">{item.kecamatan}</span>
+                    {selectedCabang === item.kecamatan && (
+                      <FaCheck className="shrink-0 text-[10px] text-teal-600" />
+                    )}
+                  </li>
+                ))
             ) : (
-              <li className="p-2 text-gray-500">No results found</li>
+              <li className="px-3 py-3 text-center text-xs text-slate-400">
+                Tidak ditemukan
+              </li>
             )}
           </ul>
         </div>
@@ -964,46 +1411,66 @@ const DropdownUnitKerja = ({
   }, [selectedCabang]);
 
   return (
-    // PERBAIKAN: Tambahkan 'relative' di class ini
-    <div className="relative inline-block w-44" ref={dropdownRef}>
-      <label className="block mb-2 font-semibold text-gray-800">{label}</label>
-      <input
-        type="text"
-        className={`border rounded-lg p-2 w-full bg-white shadow-sm ${!selectedCabang ? "bg-gray-200 cursor-not-allowed" : ""
+    <div className="relative w-full" ref={dropdownRef}>
+      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-600">
+        <FaBriefcase className="text-[10px] text-teal-600" />
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          type="text"
+          className={`h-10 w-full cursor-pointer rounded-xl border border-slate-200 px-3 pr-9 text-sm outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20 ${
+            !selectedCabang
+              ? "cursor-not-allowed bg-slate-100 text-slate-400"
+              : "bg-slate-50 text-slate-700"
           }`}
-        placeholder={
-          !selectedCabang ? "Pilih cabang terlebih dahulu" : `Pilih ${label}`
-        }
-        value={query}
-        readOnly
-        onFocus={() => {
-          if (selectedCabang) {
-            setFilterQuery("");
-            setShowDropdown(true);
+          placeholder={
+            !selectedCabang
+              ? "Pilih cabang terlebih dahulu"
+              : `Pilih ${label}`
           }
-        }}
-        disabled={!selectedCabang}
-      />
+          value={query}
+          readOnly
+          onFocus={() => {
+            if (selectedCabang) {
+              setFilterQuery("");
+              setShowDropdown(true);
+            }
+          }}
+          onClick={() => {
+            if (selectedCabang) {
+              setShowDropdown(true);
+            }
+          }}
+          disabled={!selectedCabang}
+        />
+        <FaChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-slate-400" />
+      </div>
 
       {showDropdown && (
-        <div className="absolute z-50 border rounded-lg bg-white shadow-sm mt-1 w-full">
-          <ul className="max-h-44 overflow-y-auto">
+        <div className="absolute left-0 right-0 z-50 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+          <ul className="max-h-56 overflow-y-auto py-1 text-sm">
             {unitKerja.length === 0 ? (
-              <div className="p-2 text-gray-500">Loading...</div>
+              <li className="px-3 py-3 text-center text-xs text-slate-400">
+                Loading...
+              </li>
             ) : (
               <>
-                <li className="py-2 px-2">
-                  <input
-                    type="text"
-                    className="w-full shadow border rounded py-2 px-4 text-gray-700 leading-tight focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    placeholder={`Filter ${label}`}
-                    value={filterQuery}
-                    onChange={(e) => setFilterQuery(e.target.value)}
-                    autoFocus
-                  />
+                <li className="border-b border-slate-100 p-2">
+                  <div className="relative">
+                    <FaSearch className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400" />
+                    <input
+                      type="text"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-2 text-sm text-slate-700 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-2 focus:ring-teal-500/20"
+                      placeholder={`Filter ${label}`}
+                      value={filterQuery}
+                      onChange={(e) => setFilterQuery(e.target.value)}
+                      autoFocus
+                    />
+                  </div>
                 </li>
                 <li
-                  className="p-2 cursor-pointer hover:bg-gray-100"
+                  className="cursor-pointer px-3 py-2 font-medium text-slate-500 transition hover:bg-slate-50"
                   onClick={() => handleOptionSelect({ unitKerja: "" })}
                 >
                   Pilih Unit Kerja
@@ -1011,14 +1478,21 @@ const DropdownUnitKerja = ({
                 {filteredOptions
                   .sort((a, b) => a.unitKerja.localeCompare(b.unitKerja, "id"))
                   .map((item) => (
-                  <li
-                    key={item.id}
-                    className="p-2 cursor-pointer hover:bg-gray-100"
-                    onClick={() => handleOptionSelect(item)}
-                  >
-                    {item.unitKerja}
-                  </li>
-                ))}
+                    <li
+                      key={item.id}
+                      className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-slate-700 transition hover:bg-teal-50 hover:text-teal-700 ${
+                        query === item.unitKerja
+                          ? "bg-teal-50 font-semibold text-teal-700"
+                          : ""
+                      }`}
+                      onClick={() => handleOptionSelect(item)}
+                    >
+                      <span className="truncate">{item.unitKerja}</span>
+                      {query === item.unitKerja && (
+                        <FaCheck className="shrink-0 text-[10px] text-teal-600" />
+                      )}
+                    </li>
+                  ))}
               </>
             )}
           </ul>
@@ -1041,6 +1515,10 @@ const DataTable = ({
   loading,
   filesByNip,
   fetchDataAnggota,
+  selectedCabang,
+  selectedUnitKerja,
+  nama,
+  status,
 }) => {
   const currentPageNumber = Number(currentPage) || 0;
   const pageSizeNumber = Number(pageSize) || 20;
@@ -1057,6 +1535,8 @@ const DataTable = ({
   const [daspenData, setDaspenData] = useState(null);
   const [isKategoriChanged, setIsKategoriChanged] = useState(false);
   const [loadingButton, setLoadingButton] = useState(false);
+  const [loadingCancel, setLoadingCancel] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
   const [previousKategoriDaspen, setPreviousKategoriDaspen] =
@@ -1082,71 +1562,20 @@ const DataTable = ({
         const userData = await GlobalApi.getUserById(anggotaId);
 
         if (userData) {
-          const formatTanggal = (tanggal) => {
-            const date = new Date(tanggal);
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, "0");
-            const day = String(date.getDate()).padStart(2, "0");
-            return `${year}-${month}-${day}`;
-          };
-
-          const formattedTanggalLahir = formatTanggal(userData.tanggalLahir);
-          const formattedTahunDiangkat = formatTanggal(userData.tahunDiangkat);
-          const formattedMulaiJadiAnggota = formatTanggal(
-            userData.mulaiJadiAnggotaPgri,
-          );
-
           const formData = new FormData();
-
-          formData.append(
-            "pesertaKtaDigital",
-            userData.pesertaKtaDigital || "",
-          );
-          formData.append("pesertaDaspen", userData.pesertaDaspen || "");
-          formData.append("mengajar", userData.mengajar || "");
-          formData.append("golonganJabatan", userData.golonganJabatan || "");
-          formData.append(
-            "mulaiJadiAnggotaPgri",
-            formattedMulaiJadiAnggota || "",
-          );
-          formData.append(
-            "pendidikanTerakhir",
-            userData.pendidikanTerakhir || "",
-          );
-          formData.append("pangkatGolongan", userData.pangkatGolongan || "");
-          formData.append("tahunDiangkat", formattedTahunDiangkat || "");
-          formData.append("statusPegawai", userData.statusPegawai || "");
-          formData.append("sertifikatPendidik", userData.sertifikatPendidik);
-          formData.append("statusSekolah", userData.statusSekolah || "");
-          formData.append("tingkatSekolah", userData.tingkatSekolah || "");
-          formData.append("jabatan", userData.jabatan || "");
-          formData.append("unitKerja", userData.unitKerja || "");
-          formData.append("cabang", userData.cabang || "");
-          formData.append("foto", userData.foto || "");
-          formData.append("namaAnak", JSON.stringify(userData.namaAnak || []));
-          formData.append("namaSuamiIstri", userData.namaSuamiIstri || "");
-          formData.append("nomorHp", userData.nomorHp || "");
-          formData.append("kodePos", userData.kodePos || "");
-          formData.append("longitude", userData.longitude || 0);
-          formData.append("latitude", userData.latitude || 0);
-          formData.append("alamat", userData.alamat || "");
-          formData.append("golonganDarah", userData.golonganDarah || "");
-          formData.append("agama", userData.agama || "");
-          formData.append("jenisKelamin", userData.jenisKelamin || "");
           formData.append("kategoriDaspen", kategoriDaspen);
-          formData.append("tanggalLahir", formattedTanggalLahir || "");
-          formData.append("tempatLahir", userData.tempatLahir || "");
-          formData.append("namaLengkap", userData.namaLengkap || "");
-          formData.append("nik", userData.nik || "");
-          formData.append("nip", userData.nip || "");
-          formData.append("npaPgri", userData.npaPgri || "");
-          formData.append("password", userData.password || "");
-          formData.append("email", userData.email || "");
-
-          for (let pair of formData.entries()) {
-          }
 
           const response = await GlobalApi.updateUserById(anggotaId, formData);
+
+          await recordMemberHistory(
+            { ...userData, kategoriDaspen },
+            {
+              uraian: "Edit Kategori Daspen",
+              keterangan: `Kategori Daspen diubah dari ${
+                previousKategoriDaspen || userData.kategoriDaspen || "-"
+              } menjadi ${kategoriDaspen || "-"}`,
+            },
+          );
 
           setDaspenData(response);
           setIsKategoriChanged(false);
@@ -1227,6 +1656,9 @@ const DataTable = ({
 
         if (response) {
           setKategoriDaspen(response.kategoriDaspen || "Tidak tersedia");
+          setPreviousKategoriDaspen(
+            response.kategoriDaspen || "Tidak tersedia",
+          );
 
           const nip = response.nip?.trim();
 
@@ -1311,8 +1743,17 @@ const DataTable = ({
   const handlePensiunAnggota = async () => {
     try {
       const anggotaId = sessionStorage.getItem("anggotaId");
+      if (!anggotaId) {
+        throw new Error("ID anggota tidak ditemukan");
+      }
 
+      const member = await getMemberForHistory(anggotaId);
       await GlobalApi.pensiunAnggota(anggotaId);
+      await recordMemberHistory(member, {
+        uraian: "Pensiun Anggota",
+        keluar: member?.cabang || "-",
+        keterangan: "Status anggota diubah menjadi Pensiun",
+      });
       setPopupVisible(false);
       toast.success(
         <div className="flex flex-col items-center space-y-4">
@@ -1401,10 +1842,18 @@ const DataTable = ({
       return;
     }
 
+    const catatanKeluar = keteranganKeluar.trim();
+    const member = await getMemberForHistory(anggotaId);
     const result = await GlobalApi.keluarAnggota(
       anggotaId,
-      keteranganKeluar
+      catatanKeluar
     );
+
+    await recordMemberHistory(member, {
+      uraian: "Keluar Anggota",
+      keluar: member?.cabang || "-",
+      keterangan: catatanKeluar,
+    });
 
     toast.success("Anggota berhasil keluar");
 
@@ -1457,7 +1906,13 @@ const DataTable = ({
         return;
       }
 
+      const member = await getMemberForHistory(anggotaId);
       const result = await GlobalApi.deleteUser(anggotaId);
+
+      await recordMemberHistory(member, {
+        uraian: "Hapus Data Anggota",
+        keterangan: "Data anggota dihapus dari data anggota",
+      });
 
       toast.success(
         <div className="flex flex-col items-center space-y-4">
@@ -1535,44 +1990,172 @@ const DataTable = ({
       const userId = sessionStorage.getItem("anggotaId");
       if (!userId) {
         toast.error("User ID tidak ditemukan!");
-        setLoadingButton(false);
         return;
       }
 
       const userData = await GlobalApi.getUserById(userId);
-      if (!userData || !userData.nip) {
+      const nip = userData?.nip?.trim();
+      if (!nip) {
         toast.error("NIP tidak ditemukan!");
-        setLoadingButton(false);
         return;
       }
 
-      const nip = userData.nip;
-      const data = await GlobalApi.getByNIP(nip);
-      if (!data) {
-        toast.error("Data dengan NIP ini tidak ditemukan!");
-        setLoadingButton(false);
-        return;
+      // Sinkronisasi menggunakan NIP dengan data sinkronisasi di server.
+      const response = await GlobalApi.updateRegisUser(userId, {});
+      const message = typeof response === "string" ? response.trim() : "";
+      const isAlreadySynced =
+        Boolean(message) && /sudah\s*tersingkronisasi/i.test(message);
+      if (isAlreadySynced) {
+        toast(message);
+      } else {
+        toast.success(message || "Data berhasil disinkronkan!");
       }
 
-      const nipData = await GlobalApi.getFileByNip(nip);
-      if (nipData?.verifikasi === true) {
-        toast.success("Data Anda sudah tersinkronisasi!");
-        setLoadingButton(false);
-        return;
+      // Ambil ulang data terbaru agar popup & tabel langsung terbarui
+      const [updatedUser, updatedFile] = await Promise.all([
+        GlobalApi.getUserById(userId),
+        GlobalApi.getFileByNip(nip),
+      ]);
+
+      if (updatedUser) {
+        setKategoriDaspen(updatedUser.kategoriDaspen || "Tidak tersedia");
       }
-      const response = await GlobalApi.updateRegisUser(userId, data);
-      toast.success("Data berhasil disinkronkan!");
-      await fetchDataAnggota(currentPage, pageSize);
+      if (updatedFile) {
+        setDaspenData(updatedFile);
+      }
+
+      if (!isAlreadySynced) {
+        await recordMemberHistory(updatedUser || userData, {
+          uraian: "Sinkronisasi Daspen",
+          keterangan: "Data anggota disinkronkan dengan data Daspen",
+        });
+      }
+
+      await fetchDataAnggota(
+        currentPage,
+        pageSize,
+        selectedCabang,
+        selectedUnitKerja,
+        nama,
+        status,
+      );
     } catch (error) {
-      // toast.error("Terjadi kesalahan saat mengirim data. NIP tidak sesuai.");
+      toast.error(
+        error?.response?.data ||
+          error?.message ||
+          "Terjadi kesalahan saat sinkronisasi. NIP tidak sesuai dengan data sinkronisasi.",
+      );
     } finally {
       setLoadingButton(false);
     }
   };
 
+  const handleCancelSync = () => {
+    const userId = sessionStorage.getItem("anggotaId");
+    if (!userId) {
+      toast.error("User ID tidak ditemukan!");
+      return;
+    }
+    setCancelConfirmOpen(true);
+  };
+
+  const closeCancelConfirm = () => {
+    if (loadingCancel) return;
+    setCancelConfirmOpen(false);
+  };
+
+  const confirmCancelSync = async () => {
+    const userId = sessionStorage.getItem("anggotaId");
+    if (!userId) {
+      toast.error("User ID tidak ditemukan!");
+      setCancelConfirmOpen(false);
+      return;
+    }
+
+    try {
+      setLoadingCancel(true);
+
+      const userData = await GlobalApi.getUserById(userId);
+      const nip = userData?.nip?.trim();
+      if (!nip) {
+        toast.error("NIP tidak ditemukan!");
+        return;
+      }
+
+      const response = await GlobalApi.cancelRegisUser(userId);
+      toast.success(
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <FaCheckCircle className="h-4 w-4" />
+          </span>
+          <span className="flex min-w-0 flex-col">
+            <span className="text-sm font-semibold text-slate-900">
+              {typeof response === "string" && response.trim()
+                ? response
+                : "Sinkronisasi Daspen berhasil dibatalkan"}
+            </span>
+            <span className="mt-0.5 text-xs font-normal text-slate-500">
+              Status anggota kini Belum Terdaftar Daspen.
+            </span>
+          </span>
+        </div>,
+        { duration: 4000 },
+      );
+
+      // Ambil ulang data terbaru agar popup & tabel langsung terbarui
+      const [updatedUser, updatedFile] = await Promise.all([
+        GlobalApi.getUserById(userId),
+        GlobalApi.getFileByNip(nip),
+      ]);
+
+      setKategoriDaspen(updatedUser?.kategoriDaspen || "Tidak tersedia");
+      if (updatedFile) {
+        setDaspenData(updatedFile);
+      } else {
+        setIsPopupDaspen(false);
+      }
+
+      await recordMemberHistory(updatedUser || userData, {
+        uraian: "Batalkan Sinkronisasi Daspen",
+        keterangan:
+          "Sinkronisasi Daspen dibatalkan; status anggota menjadi Belum Terdaftar Daspen",
+      });
+
+      await fetchDataAnggota(
+        currentPage,
+        pageSize,
+        selectedCabang,
+        selectedUnitKerja,
+        nama,
+        status,
+      );
+    } catch (error) {
+      const message = error?.response?.data;
+      toast.error(
+        (typeof message === "string" && message.trim()) ||
+          error?.message ||
+          "Gagal membatalkan sinkronisasi Daspen.",
+      );
+    } finally {
+      setLoadingCancel(false);
+      setCancelConfirmOpen(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!cancelConfirmOpen) return undefined;
+    const handleCancelKey = (event) => {
+      if (event.key === "Escape" && !loadingCancel) {
+        setCancelConfirmOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleCancelKey);
+    return () => window.removeEventListener("keydown", handleCancelKey);
+  }, [cancelConfirmOpen, loadingCancel]);
+
   useEffect(() => {
     const handleResize = () => {
-      setIsMobile(window.innerWidth <= 768);
+      setIsMobile(window.innerWidth < 1024);
     };
 
     handleResize();
@@ -1608,6 +2191,7 @@ const DataTable = ({
 
   const closePopup = () => {
     setIsPopupDaspen(false);
+    setCancelConfirmOpen(false);
   };
 
   const updateAktivasiUser = async () => {
@@ -1615,7 +2199,12 @@ const DataTable = ({
       const anggotaId = sessionStorage.getItem("anggotaId");
       // console.log(anggotaId);
 
+      const member = await getMemberForHistory(anggotaId);
       const response = await GlobalApi.activasiUser(anggotaId);
+      await recordMemberHistory(member, {
+        uraian: "Aktivasi Anggota",
+        keterangan: "Status keanggotaan diaktifkan menjadi Aktif",
+      });
       toast.success(
         <div className="flex flex-col items-center space-y-4">
           <div className="animate-bounce">
@@ -1697,293 +2286,499 @@ const DataTable = ({
     router.push("/anggota/detail-anggota");
   };
 
+  const handleDetailHistory = (npa) => {
+    if (npa) {
+      sessionStorage.setItem("npaDetailHistory", npa);
+    } else {
+      sessionStorage.removeItem("npaDetailHistory");
+    }
+    router.push(
+      npa
+        ? `/history-data/detail?npa=${encodeURIComponent(npa)}`
+        : "/history-data/detail",
+    );
+  };
+
+  const [sortConfig, setSortConfig] = useState({
+    key: "nama",
+    direction: "asc",
+  });
+
+  const getSortValue = (item, key) => {
+    switch (key) {
+      case "nama":
+        return trimText(item.namaLengkap).toLowerCase();
+      case "tanggalLahir": {
+        if (Array.isArray(item.tanggalLahir) && item.tanggalLahir.length >= 3) {
+          const [year, month, day] = item.tanggalLahir.map(Number);
+          return year * 10000 + month * 100 + day;
+        }
+        if (item.tanggalLahir) {
+          const time = new Date(item.tanggalLahir).getTime();
+          return Number.isNaN(time) ? 0 : time;
+        }
+        return 0;
+      }
+      case "unitKerja":
+        return `${item.cabang || ""} ${item.unitKerja || ""}`.trim().toLowerCase();
+      case "keterangan":
+        return `${item.statusKeanggotaan || ""} ${item.pesertaDaspen || ""}`
+          .trim()
+          .toLowerCase();
+      default:
+        return "";
+    }
+  };
+
+  const sortedRows = useMemo(() => {
+    const rows = (anggotaData || []).map((item, originalIndex) => ({
+      item,
+      originalIndex,
+    }));
+    if (!sortConfig.key || !sortConfig.direction) return rows;
+    const factor = sortConfig.direction === "desc" ? -1 : 1;
+    return rows.sort((a, b) => {
+      const valueA = getSortValue(a.item, sortConfig.key);
+      const valueB = getSortValue(b.item, sortConfig.key);
+      if (typeof valueA === "number" && typeof valueB === "number") {
+        return (valueA - valueB) * factor;
+      }
+      return (
+        String(valueA).localeCompare(String(valueB), "id", {
+          numeric: true,
+          sensitivity: "base",
+        }) * factor
+      );
+    });
+  }, [anggotaData, sortConfig]);
+
+  const handleSort = (key) => {
+    setSortConfig((prev) => {
+      if (prev.key !== key) return { key, direction: "asc" };
+      if (prev.direction === "asc") return { key, direction: "desc" };
+      return { key: "nama", direction: "asc" };
+    });
+  };
+
+  const renderSortIcon = (key) => {
+    if (sortConfig.key !== key || !sortConfig.direction) {
+      return <FaSort className="text-[10px] text-white/70" />;
+    }
+    return sortConfig.direction === "asc" ? (
+      <FaSortUp className="text-[11px] text-white" />
+    ) : (
+      <FaSortDown className="text-[11px] text-white" />
+    );
+  };
+
+  const SortableHeader = ({ label, sortKey }) => (
+    <button
+      type="button"
+      onClick={() => handleSort(sortKey)}
+      title={`Urutkan ${label} ${
+        sortConfig.key === sortKey && sortConfig.direction === "asc"
+          ? "menurun (Z-A / terbaru)"
+          : "menaik (A-Z / terlama)"
+      }`}
+      className="inline-flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-white/95 transition hover:text-white"
+    >
+      <span>{label}</span>
+      {renderSortIcon(sortKey)}
+    </button>
+  );
+
+  const handleSortSelect = (value) => {
+    if (!value) {
+      setSortConfig({ key: "nama", direction: "asc" });
+      return;
+    }
+    const [key, direction] = value.split(":");
+    setSortConfig({ key, direction });
+  };
+
   return (
-    <div>
-      <table className="min-w-full bg-white border border-gray-200 rounded-lg shadow-md">
-        <thead>
-          <tr>
-            <th className="p-2 md:p-3 border text-white bg-teal-700">
+    <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-2 lg:hidden">
+        <span className="text-[11px] font-semibold text-slate-500">Urutkan</span>
+        <select
+          value={`${sortConfig.key || "nama"}:${sortConfig.direction || "asc"}`}
+          onChange={(e) => handleSortSelect(e.target.value)}
+          aria-label="Urutkan data anggota"
+          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-100"
+        >
+          <option value="nama:asc">Nama A-Z</option>
+          <option value="nama:desc">Nama Z-A</option>
+          <option value="tanggalLahir:asc">Tanggal Lahir Terlama</option>
+          <option value="tanggalLahir:desc">Tanggal Lahir Terbaru</option>
+          <option value="unitKerja:asc">Unit Kerja A-Z</option>
+          <option value="unitKerja:desc">Unit Kerja Z-A</option>
+          <option value="keterangan:asc">Keterangan A-Z</option>
+          <option value="keterangan:desc">Keterangan Z-A</option>
+        </select>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-full border-collapse bg-white text-left text-sm text-slate-700">
+          <thead className="bg-gradient-to-r from-teal-700 via-teal-600 to-emerald-600">
+            <tr>
+            <th className="whitespace-nowrap px-3 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-white/95 md:px-4">
               <div className="flex justify-between items-center">
                 <span>No</span>
               </div>
             </th>
-            <th className="p-2 md:p-3 border text-white bg-teal-700">
+            <th className="whitespace-nowrap px-3 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-white/95 md:px-4">
               <div className="text-center">
                 <span>Foto</span>
               </div>
             </th>
-            <th className="p-2 md:p-3 border text-white bg-teal-700">
+            <th className="whitespace-nowrap px-3 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-white/95 md:px-4">
               <div className="text-center">
-                <span>Nama</span>
+                <SortableHeader label="Nama" sortKey="nama" />
               </div>
             </th>
-            <th className="p-2 md:p-3 border text-white bg-teal-700 md:table-cell hidden">
+            <th className="hidden whitespace-nowrap px-3 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-white/95 lg:table-cell md:px-4">
               <div className="text-center">
-                <span>Tanggal Lahir</span>
+                <SortableHeader label="Tanggal Lahir" sortKey="tanggalLahir" />
               </div>
             </th>
-            <th className="p-2 md:p-3 border text-white bg-teal-700 md:table-cell hidden">
+            <th className="hidden whitespace-nowrap px-3 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-white/95 lg:table-cell md:px-4">
               <div className="text-center">
-                <span>Unit Kerja</span>
+                <SortableHeader label="Unit Kerja" sortKey="unitKerja" />
               </div>
             </th>
-            <th className="p-2 md:p-3 border text-white bg-teal-700 md:table-cell hidden">
+            <th className="hidden whitespace-nowrap px-3 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-white/95 lg:table-cell md:px-4">
               <div className="text-center">
-                <span>Keterangan</span>
+                <SortableHeader label="Keterangan" sortKey="keterangan" />
               </div>
             </th>
-            <th className="p-2 md:p-3 border text-white bg-teal-700 md:table-cell hidden">
-              <div className="text-center">
-                <span>Lokasi</span>
-              </div>
-            </th>
-            <th className="p-2 md:p-3 border text-white bg-teal-700 md:table-cell hidden">
+            <th className="hidden whitespace-nowrap px-3 py-4 text-center text-[11px] font-bold uppercase tracking-wider text-white/95 lg:table-cell md:px-4">
               <div className="text-center">
                 <span>Aksi</span>
               </div>
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="divide-y divide-slate-100">
           {loading ? (
             <tr>
-              <td colSpan="9" className="py-4 px-4">
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "center",
-                    alignItems: "center",
-                    height: "10vh",
-                  }}
-                >
-                  <ClipLoader color="#3498db" size={50} />
+              <td colSpan={isMobile ? 3 : 7} className="px-4 py-16">
+                <div className="flex flex-col items-center justify-center gap-3">
+                  <ClipLoader color="#0d9488" size={42} />
+                  <span className="text-xs font-medium text-slate-400">
+                    Memuat data anggota...
+                  </span>
                 </div>
               </td>
             </tr>
           ) : anggotaData.length === 0 ? (
             <tr>
-              <td colSpan="9" className="py-4 px-4 text-center text-gray-600">
-                <span>Tidak Ada Anggota</span>
+              <td
+                colSpan={isMobile ? 3 : 7}
+                className="px-4 py-16 text-center"
+              >
+                <div className="flex flex-col items-center gap-3 text-slate-400">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
+                    <FaUsers className="h-6 w-6 text-slate-400" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-600">
+                      Tidak Ada Anggota
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-400">
+                      Coba ubah filter atau kata kunci pencarian.
+                    </p>
+                  </div>
+                </div>
               </td>
             </tr>
           ) : (
-            (anggotaData || []).map((item, index) => {
+            (sortedRows || []).map(({ item, originalIndex }, index) => {
               const nomorUrut = currentPageNumber * pageSizeNumber + index + 1;
+              const updatedAtText =
+                item.updatedAt && item.updatedAt.length >= 3
+                  ? `Update: ${String(item.updatedAt[2]).padStart(2, "0")}-${String(
+                      item.updatedAt[1],
+                    ).padStart(2, "0")}-${item.updatedAt[0]}`
+                  : "";
+              const locationValid = hasValidCoordinates(
+                item.latitude,
+                item.longitude,
+              );
+              const mapsUrl = locationValid
+                ? `https://www.google.com/maps?q=${item.latitude},${item.longitude}`
+                : null;
+              const waNumber = cleanPhoneNumber(item.nomorHp);
+              const isActiveMember =
+                String(item.statusKeanggotaan || "").trim().toLowerCase() ===
+                "aktif";
+              const photoSrc = fotoBase64[originalIndex]
+                ? `data:image/jpeg;base64,${fotoBase64[originalIndex]}`
+                : profileImageUrl;
+              const openPhotoPreview = () =>
+                setZoomedImage({
+                  src: photoSrc,
+                  name: trimText(item.namaLengkap) || "-",
+                });
 
               return (
                 <React.Fragment key={item.id}>
-                  <tr className="hover:bg-gray-50 text-sm">
-                    <td className="py-2 px-4 border text-center">
-                      {nomorUrut}
-                      <div className="flex justify-between items-center">
+                  <tr className="text-sm transition-colors hover:bg-teal-50/40">
+                    <td className="px-4 py-3.5 text-center align-middle text-xs font-bold text-slate-400">
+                      <div className="flex flex-col items-center gap-1.5">
+                        <span>{nomorUrut}</span>
                         {isMobile && (
-                          <FontAwesomeIcon
-                            icon={
-                              expandedRow === index
-                                ? faMinusCircle
-                                : faPlusCircle
+                          <button
+                            type="button"
+                            onClick={() => toggleExpandRow(originalIndex)}
+                            aria-expanded={expandedRow === originalIndex}
+                            aria-label={
+                              expandedRow === originalIndex
+                                ? "Tutup detail anggota"
+                                : "Lihat detail anggota"
                             }
-                            className="text-blue-500 cursor-pointer"
-                            size="lg"
-                            onClick={() => toggleExpandRow(index)}
-                          />
+                            className="flex h-7 w-7 items-center justify-center rounded-full border border-teal-200 bg-teal-50 text-[10px] text-teal-700 transition hover:bg-teal-100 active:scale-95"
+                          >
+                            {expandedRow === originalIndex ? (
+                              <FaMinus />
+                            ) : (
+                              <FaPlus />
+                            )}
+                          </button>
                         )}
                       </div>
                     </td>
                     {isMobile ? (
-                      <td className="py-2 px-4 border-b">
-                        <div className="w-16 h-16 flex flex-col items-center justify-center cursor-pointer hover:opacity-80 transition-opacity">
-                          <Image
-                            onClick={() => setZoomedImage(
-                              fotoBase64[index] ? `data:image/jpeg;base64,${fotoBase64[index]}` : profileImageUrl
-                            )}
-                            src={
-                              fotoBase64[index]
-                                ? `data:image/jpeg;base64,${fotoBase64[index]}`
-                                : profileImageUrl
-                            }
-                            width={50}
-                            height={50}
-                            alt="Anggota Foto"
-                            className="object-cover rounded-md"
-                            unoptimized={true}
-                          />
+                      <td className="px-3 py-3 align-middle">
+                        <div className="flex flex-col items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={openPhotoPreview}
+                            className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm transition hover:ring-2 hover:ring-teal-300"
+                            aria-label="Perbesar foto anggota"
+                          >
+                            <Image
+                              src={photoSrc}
+                              width={56}
+                              height={56}
+                              alt="Anggota Foto"
+                              className="h-full w-full object-cover"
+                              unoptimized={true}
+                            />
+                          </button>
+                          {updatedAtText && (
+                            <span className="whitespace-nowrap text-[9px] font-medium text-slate-400">
+                              {updatedAtText}
+                            </span>
+                          )}
                         </div>
                       </td>
                     ) : (
-                      <td className="py-2 px-4 border-b">
-                        <div className="w-16 h-16 overflow-hidden flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity">
-                          <Image
-                            onClick={() => setZoomedImage(
-                              fotoBase64[index] ? `data:image/jpeg;base64,${fotoBase64[index]}` : profileImageUrl
-                            )}
-                            src={
-                              fotoBase64[index]
-                                ? `data:image/jpeg;base64,${fotoBase64[index]}`
-                                : profileImageUrl
-                            }
-                            width={50}
-                            height={50}
-                            alt="Anggota Foto"
-                            className="object-cover rounded-md"
-                          />
+                      <td className="px-3 py-3 align-middle">
+                        <div className="flex flex-col items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={openPhotoPreview}
+                            className="mx-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm transition hover:ring-2 hover:ring-teal-300"
+                            aria-label="Perbesar foto anggota"
+                          >
+                            <Image
+                              src={photoSrc}
+                              width={56}
+                              height={56}
+                              alt="Anggota Foto"
+                              className="h-full w-full object-cover"
+                              unoptimized={true}
+                            />
+                          </button>
+                          {updatedAtText && (
+                            <span className="whitespace-nowrap text-[9px] font-medium text-slate-400">
+                              {updatedAtText}
+                            </span>
+                          )}
                         </div>
                       </td>
                     )}
-                    <td className="p-2 md:p-3 border">
-                      <div className="font-bold text-sm">
-                        {item.namaLengkap}
-                      </div>
-                      <div className="text-sm">{item.npaPgri}</div>
-                      <div className="text-sm">{item.jabatan}</div>
-                      <div
-                        className={`text-sm p-1 inline-block ${item.nip && item.nip !== "0"
-                          ? "bg-green-500 text-white rounded-full px-3"
-                          : "bg-red-500 text-white rounded-full px-3"
+                    <td className="px-4 py-3 align-middle">
+                      <div className="space-y-1">
+                        <div className="text-sm font-bold leading-snug text-slate-900">
+                          {trimText(item.namaLengkap) || "-"}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            NPA {item.npaPgri || "-"}
+                          </span>
+                          {item.jabatan && (
+                            <span className="truncate">{item.jabatan}</span>
+                          )}
+                        </div>
+                        <div
+                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold ring-1 ${
+                            item.nip && item.nip !== "0"
+                              ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                              : "bg-rose-50 text-rose-700 ring-rose-200"
                           }`}
-                      >
-                        {item.nip && item.nip !== "0"
-                          ? item.nip
-                          : "Tidak Terdaftar Daspen"}
+                        >
+                          {item.nip && item.nip !== "0"
+                            ? `NIP ${item.nip}`
+                            : "Tidak Terdaftar Daspen"}
+                        </div>
                       </div>
                     </td>
                     {!isMobile && (
                       <>
-                        <td className="py-2 px-4 border">
-                          <div className="text-sm">{item.tempatLahir},</div>
-                          <div className="text-sm">
-                            {formatDate(item.tanggalLahir)}
-                          </div>
-                          <div className="text-sm">
-                            {calculateAge(item.tanggalLahir)}
-                          </div>
-                          <div className="text-sm">
-                            Pensiun :{" "}
-                            {item.prediksiPensiun
-                              ? formatRetirementDate(item.prediksiPensiun)
-                              : "-"}
+                        <td className="px-4 py-3 align-middle">
+                          <div className="space-y-0.5 text-xs leading-relaxed text-slate-600">
+                            <div className="text-[13px] font-medium text-slate-700">
+                              {trimText(item.tempatLahir) || "-"}
+                            </div>
+                            <div>{formatDate(item.tanggalLahir)}</div>
+                            <div className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-semibold text-blue-700">
+                              {calculateAge(item.tanggalLahir)}
+                            </div>
+                            <div className="pt-0.5 text-[11px] text-slate-400">
+                              Pensiun:{" "}
+                              <span className="font-medium text-slate-600">
+                                {item.prediksiPensiun
+                                  ? formatRetirementDate(item.prediksiPensiun)
+                                  : "-"}
+                              </span>
+                            </div>
                           </div>
                         </td>
-                        <td className="py-2 px-4 border">
-                          <div className="text-sm">{item.cabang},</div>
-                          <div className="text-sm">{item.unitKerja}</div>
-                          <div className="text-sm">
-                            Anggota:{" "}
-                            {item.tahunDiangkat
-                              ? (() => {
-                                const date = new Date(item.tahunDiangkat);
-                                const day = String(date.getDate()).padStart(
-                                  2,
-                                  "0",
-                                );
-                                const month = String(
-                                  date.getMonth() + 1,
-                                ).padStart(2, "0");
-                                const year = date.getFullYear();
-                                return `${day}-${month}-${year}`;
-                              })()
-                              : "-"}
+                        <td className="px-4 py-3 align-middle">
+                          <div className="space-y-1 text-xs leading-relaxed text-slate-600">
+                            <div className="text-[13px] font-semibold text-slate-700">
+                              {trimText(item.cabang) || "-"}
+                            </div>
+                            <div>{trimText(item.unitKerja) || "-"}</div>
+                            <div className="text-[11px] text-slate-400">
+                              No. Rekening:{" "}
+                              <span className="font-semibold text-slate-600">
+                                {trimText(item.nomorRekening) || "-"}
+                              </span>
+                            </div>
+                            <div className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                              {item.pangkatGolongan || "-"}
+                            </div>
                           </div>
-
-                          <div className="text-sm">{item.pangkatGolongan}</div>
                         </td>
-                        <td className="py-2 px-4 border w-36 text-center">
-                          <div className="text-xs font-semibold">
-                            {item.statusKeanggotaan}
-                          </div>
-                          <div className="text-xs font-semibold">
-                            {item.nomorRekening || "-"}
-                          </div>
+                        <td className="w-48 px-4 py-3 text-center align-middle">
+                          <div className="flex flex-col items-center gap-1.5">
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${
+                                isActiveMember
+                                  ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                                  : "bg-rose-50 text-rose-700 ring-rose-200"
+                              }`}
+                            >
+                              {item.statusKeanggotaan || "-"}
+                            </span>
 
-                          {(() => {
-                            const isDaspenVerified =
-                              item.pesertaDaspen === "Ya" ||
-                              filesByNip.find(
-                                (file) =>
-                                  String(file?.nip) === String(item.nip),
-                              )?.verifikasi === true;
-                            return (
-                              <div
-                                className={`text-sm mt-1 font-medium px-2 py-1 rounded-full inline-block ${
-                                  isDaspenVerified
-                                    ? "bg-green-100 text-green-700"
-                                    : "bg-red-100 text-red-700"
-                                }`}
+                            {(() => {
+                              const isDaspenVerified =
+                                item.pesertaDaspen === "Ya" ||
+                                filesByNip.find(
+                                  (file) =>
+                                    String(file?.nip) === String(item.nip),
+                                )?.verifikasi === true;
+                              return (
+                                <div
+                                  className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1 ${
+                                    isDaspenVerified
+                                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                                      : "bg-rose-50 text-rose-700 ring-rose-200"
+                                  }`}
+                                >
+                                  {isDaspenVerified
+                                    ? "Terdaftar Daspen"
+                                    : "Belum Terdaftar Daspen"}
+                                </div>
+                              );
+                            })()}
+
+                            {locationValid ? (
+                              <button
+                                type="button"
+                                title="Buka lokasi di Google Maps"
+                                onClick={() =>
+                                  window.open(
+                                    mapsUrl,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
                               >
-                                {isDaspenVerified
-                                  ? "Terdaftar Daspen"
-                                  : "Belum Terdaftar Daspen"}
-                              </div>
-                            );
-                          })()}
-
-                          <div className="text-[10px] text-gray-400 mt-2 border-t border-gray-100 pt-1">
-                            {item.updatedAt && item.updatedAt.length >= 3
-                              ? `Update: ${String(item.updatedAt[2]).padStart(2, "0")}-${String(item.updatedAt[1]).padStart(2, "0")}-${item.updatedAt[0]}`
-                              : ""}
+                                <FaMapMarkerAlt className="text-rose-500" />
+                                <span>
+                                  {formatCoordinate(item.latitude)},{" "}
+                                  {formatCoordinate(item.longitude)}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-400">
+                                <FaMapMarkerAlt className="text-slate-300" />
+                                Lokasi belum tersedia
+                              </span>
+                            )}
                           </div>
                         </td>
-                        <td className="py-2 px-4 border text-center">
-                          <div
-                            className="text-sm cursor-pointer text-blue-500 hover:underline"
-                            onClick={() => {
-                              const url = `https://www.google.com/maps?q=${item.latitude},${item.longitude}`;
-                              window.open(url, "_blank");
-                            }}
-                          >
-                            {item.latitude}, {item.longitude}
-                          </div>
-                        </td>
-                        <td className="px-4 py-2 border">
-                          <div className="flex justify-center space-x-2">
-                            <Button
+                        <td className="px-3 py-3 align-middle">
+                          <div className="flex flex-wrap items-center justify-center gap-1.5">
+                            <button
                               type="button"
-                              className="text-white bg-blue-500 hover:bg-blue-600 p-2 border rounded-md"
-                              title="Edit Data"
+                              aria-label="Edit Data Anggota"
+                              title="Edit Data Anggota"
+                              className={`${ACTION_BTN} bg-blue-600 hover:bg-blue-700`}
                               onClick={() => {
                                 sessionStorage.setItem("anggotaId", item.id);
                                 handleEditClick();
                               }}
                             >
-                              <FaEdit className="w-4 h-4" />
-                            </Button>
+                              <FaEdit style={ACTION_ICON_STYLE} />
+                            </button>
 
                             {sessionStorage.getItem("role") === "USER" ? (
                               <>
                                 <Link
                                   href="#"
-                                  className="text-white bg-cyan-500 p-2 border rounded-md cursor-not-allowed opacity-50"
-                                  title="Mutasi"
-                                  type="button"
-                                  disabled
+                                  aria-disabled="true"
+                                  aria-label="Mutasi Anggota"
+                                  className={ACTION_BTN_DISABLED}
+                                  title="Mutasi Anggota (tidak diizinkan)"
+                                  onClick={(e) => e.preventDefault()}
                                 >
-                                  <FaExchangeAlt className="w-4 h-4" />
+                                  <FaExchangeAlt style={ACTION_ICON_STYLE} />
                                 </Link>
 
                                 <Link
                                   href="#"
-                                  className="text-white bg-red-500 p-2 border rounded-md cursor-not-allowed opacity-50"
-                                  title="Lapor"
+                                  aria-disabled="true"
+                                  aria-label="Hapus Data Anggota"
+                                  className={ACTION_BTN_DISABLED}
+                                  title="Hapus Data Anggota (tidak diizinkan)"
                                   onClick={(e) => e.preventDefault()}
                                 >
-                                  <FaExclamationTriangle className="w-4 h-4" />
+                                  <FaTrashAlt style={ACTION_ICON_STYLE} />
                                 </Link>
 
                                 <Link
                                   href="#"
-                                  className="text-white bg-green-500 p-2 border rounded-md cursor-not-allowed opacity-50"
-                                  title="WhatsApp"
+                                  aria-disabled="true"
+                                  aria-label="Kirim WhatsApp"
+                                  className={ACTION_BTN_DISABLED}
+                                  title="Kirim WhatsApp (tidak diizinkan)"
                                   onClick={(e) => e.preventDefault()}
                                 >
-                                  <FaWhatsapp className="w-4 h-4" />
+                                  <FaWhatsapp style={ACTION_ICON_STYLE} />
                                 </Link>
                               </>
                             ) : (
                               <>
-                                <Button
-                                  className="text-white bg-cyan-500 hover:bg-cyan-600 p-2 border rounded-md"
-                                  title="Mutasi"
+                                <button
                                   type="button"
+                                  aria-label="Mutasi Anggota"
+                                  title="Mutasi Anggota"
+                                  className={`${ACTION_BTN} bg-cyan-600 hover:bg-cyan-700`}
                                   onClick={() => {
                                     sessionStorage.setItem(
                                       "anggotaId",
@@ -1992,13 +2787,16 @@ const DataTable = ({
                                     openModal(item);
                                   }}
                                 >
-                                  <FaExchangeAlt className="w-4 h-4" />
-                                </Button>
+                                  <FaExchangeAlt style={ACTION_ICON_STYLE} />
+                                </button>
 
                                 {sessionStorage.getItem("role") ===
                                   "SUPERADMIN" ? (
-                                  <Button
-                                    className="text-white bg-red-500 hover:bg-red-600 p-2 border rounded-md"
+                                  <button
+                                    type="button"
+                                    aria-label="Hapus Data Anggota"
+                                    title="Hapus Data Anggota"
+                                    className={`${ACTION_BTN} bg-rose-600 hover:bg-rose-700`}
                                     onClick={() => {
                                       sessionStorage.setItem(
                                         "anggotaId",
@@ -2007,23 +2805,23 @@ const DataTable = ({
                                       setIsPopupVisible(true);
                                     }}
                                   >
-                                    <FaExclamationTriangle className="w-4 h-4" />
-                                  </Button>
+                                    <FaTrashAlt style={ACTION_ICON_STYLE} />
+                                  </button>
                                 ) : (
-                                  <Link
-                                    href="#"
-                                    className="text-white bg-red-500 p-2 border rounded-md cursor-not-allowed opacity-50"
-                                    title="Lapor"
-                                    type="button"
-                                    disabled
+                                  <span
+                                    role="button"
+                                    aria-disabled="true"
+                                    aria-label="Hapus Data Anggota"
+                                    title="Hapus Data Anggota (hanya Superadmin)"
+                                    className={ACTION_BTN_DISABLED}
                                   >
-                                    <FaExclamationTriangle className="w-5 h-4" />
-                                  </Link>
+                                    <FaTrashAlt style={ACTION_ICON_STYLE} />
+                                  </span>
                                 )}
 
                                 {isPopupVisible && (
-                                  <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-10 z-40 w-screen h-screen">
-                                    <div className="bg-white p-6 rounded-lg shadow-md w-96">
+                                  <div className="fixed inset-0 z-40 flex h-screen w-screen items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+                                    <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
                                       <h2 className="text-xl text-center mb-4">
                                         Apakah Anda Yakin ingin Menghapus Data
                                         Anggota ini?
@@ -2048,36 +2846,49 @@ const DataTable = ({
                                   </div>
                                 )}
 
-                                <Link
-                                  href={`https://wa.me/${item.nomorHp?.replace(
-                                    /^0/,
-                                    "62",
-                                  )}`}
-                                  className="text-white bg-green-500 hover:bg-green-600 p-2 border rounded-md"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  title="WhatsApp"
-                                >
-                                  <FaWhatsapp className="w-4 h-4" />
-                                </Link>
+                                {waNumber ? (
+                                  <Link
+                                    href={`https://wa.me/${waNumber}`}
+                                    className={`${ACTION_BTN} bg-emerald-500 hover:bg-emerald-600`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Kirim WhatsApp"
+                                    aria-label="Kirim WhatsApp"
+                                  >
+                                    <FaWhatsapp style={ACTION_ICON_STYLE} />
+                                  </Link>
+                                ) : (
+                                  <span
+                                    role="button"
+                                    aria-disabled="true"
+                                    className={ACTION_BTN_DISABLED}
+                                    title="Nomor HP tidak tersedia"
+                                    aria-label="Nomor HP tidak tersedia"
+                                  >
+                                    <FaWhatsapp style={ACTION_ICON_STYLE} />
+                                  </span>
+                                )}
                               </>
                             )}
                             <div>
-                              <Button
+                              <button
                                 type="button"
-                                className="text-white bg-blue-500 hover:bg-blue-600 p-2 border rounded-md"
+                                aria-label="Data Daspen"
                                 title="Data Daspen"
+                                className={`${ACTION_BTN} bg-indigo-600 hover:bg-indigo-700`}
                                 onClick={() => {
                                   sessionStorage.setItem("anggotaId", item.id);
                                   handleDataDaspen();
                                 }}
                               >
-                                Daspen
-                              </Button>
+                                <FaFileInvoiceDollar
+                                  style={ACTION_ICON_STYLE}
+                                />
+                              </button>
 
                               {isPopupDaspen && daspenData && (
-                                <div className="fixed inset-0 flex justify-center items-center bg-black bg-opacity-10 z-50">
-                                  <div className="bg-white p-6 rounded-md w-5/12 relative">
+                                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm">
+                                  <div className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
                                     <button
                                       onClick={closePopup}
                                       className="absolute top-2 right-2 p-2 bg-white rounded-full"
@@ -2332,8 +3143,8 @@ const DataTable = ({
                                       </div>
                                     </div>
 
-                                    <div className="flex justify-between items-center mt-4 w-full">
-                                      <div className="flex-1 flex justify-center items-center space-x-2">
+                                    <div className="flex flex-wrap justify-between items-center mt-4 w-full gap-2">
+                                      <div className="flex-1 flex flex-wrap justify-center items-center gap-2">
                                         <FontAwesomeIcon
                                           icon={faInfoCircle}
                                           className="w-6 h-6 text-blue-500 cursor-pointer hover:text-blue-600"
@@ -2341,13 +3152,27 @@ const DataTable = ({
                                         />
                                         <button
                                           onClick={handleSync}
-                                          className="bg-blue-500 text-white px-4 py-2 rounded-lg text-lg font-semibold hover:bg-blue-600 transform hover:scale-110 transition-all duration-300"
-                                          disabled={loadingButton}
+                                          className="bg-blue-500 text-white px-4 py-2 rounded-lg text-lg font-semibold hover:bg-blue-600 transform hover:scale-110 transition-all duration-300 disabled:opacity-60"
+                                          disabled={loadingButton || loadingCancel}
                                         >
                                           {loadingButton
                                             ? "Sinkronisasi..."
                                             : "Sinkronisasi"}
                                         </button>
+                                        {daspenData.verifikasi === true && (
+                                          <button
+                                            type="button"
+                                            onClick={handleCancelSync}
+                                            className="bg-red-500 text-white px-4 py-2 rounded-lg text-lg font-semibold hover:bg-red-600 transform hover:scale-110 transition-all duration-300 disabled:opacity-60"
+                                            disabled={
+                                              loadingCancel || loadingButton
+                                            }
+                                          >
+                                            {loadingCancel
+                                              ? "Membatalkan..."
+                                              : "Batalkan Sinkronisasi"}
+                                          </button>
+                                        )}
                                       </div>
 
                                       {/* Button Tutup di ujung kanan */}
@@ -2367,11 +3192,12 @@ const DataTable = ({
                             {["SUPERADMIN", "ADMIN"].includes(
                               sessionStorage.getItem("role"),
                             ) && (
-                                <div className="flex justify-center">
-                                  <Button
+                                <div className="flex flex-wrap justify-center gap-2">
+                                  <button
                                     type="button"
-                                    className="bg-gradient-to-r from-green-500 to-green-400 hover:from-green-600 hover:to-green-500 text-white p-2 border-none rounded-md shadow-md transition-all duration-200 ease-in-out flex items-center gap-2"
-                                    title="Detail"
+                                    aria-label="Detail Anggota"
+                                    title="Detail Anggota"
+                                    className={`${ACTION_BTN} bg-emerald-500 hover:bg-emerald-600`}
                                     onClick={() => {
                                       sessionStorage.setItem(
                                         "anggotaId",
@@ -2380,8 +3206,17 @@ const DataTable = ({
                                       handleDetailAnggota();
                                     }}
                                   >
-                                    Detail
-                                  </Button>
+                                    <FaIdCard style={ACTION_ICON_STYLE} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    aria-label="Detail History"
+                                    title="Detail History"
+                                    className={`${ACTION_BTN} bg-teal-600 hover:bg-teal-700`}
+                                    onClick={() => handleDetailHistory(item.npaPgri)}
+                                  >
+                                    <FaHistory style={ACTION_ICON_STYLE} />
+                                  </button>
                                 </div>
                               )}
                           </div>
@@ -2390,86 +3225,157 @@ const DataTable = ({
                     )}
                   </tr>
 
-                  {expandedRow === index && (
+                  {expandedRow === originalIndex && (
                     <tr>
-                      <td colSpan="9" className="px-4 py-4 bg-gray-50">
-                        <div className="flex flex-col items-center space-y-4">
-                          <div className="grid grid-cols-2 gap-4 w-full max-w-lg">
-                            <div className="text-left">
-                              <h3 className="font-semibold">Tanggal Lahir:</h3>
-                              <div className="text-sm">{item.tempatLahir},</div>
-                              <div className="text-sm">
-                                {formatDate(item.tanggalLahir)}
-                              </div>
-                              <div className="text-sm">
-                                {calculateAge(item.tanggalLahir)}
-                              </div>
-                              <div className="text-sm">
-                                Pensiun :{" "}
-                                {item.prediksiPensiun
-                                  ? formatRetirementDate(item.prediksiPensiun)
-                                  : "-"}
-                              </div>
-                            </div>
-                            <div className="text-left">
-                              <h3 className="font-semibold">Unit Kerja:</h3>
-                              <div className="text-sm">{item.cabang},</div>
-                              <div className="text-sm">{item.unitKerja}</div>
-                              <div className="text-sm">
-                                Anggota:{" "}
-                                {item.tahunDiangkat
-                                  ? (() => {
-                                    const date = new Date(item.tahunDiangkat);
-                                    const day = String(
-                                      date.getDate(),
-                                    ).padStart(2, "0");
-                                    const month = String(
-                                      date.getMonth() + 1,
-                                    ).padStart(2, "0");
-                                    const year = date.getFullYear();
-                                    return `${day}-${month}-${year}`;
-                                  })()
-                                  : "-"}
-                              </div>
-
-                              <div className="text-sm">
-                                {item.pangkatGolongan}
-                              </div>
-                            </div>
-                            <div className="text-left">
-                              <h3 className="font-semibold">
-                                Status Keanggotaan:
+                      <td
+                        colSpan={isMobile ? 3 : 7}
+                        className="bg-slate-50/80 px-3 py-4 sm:px-4 sm:py-5"
+                      >
+                        <div className="flex flex-col items-center gap-4">
+                          <div className="grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2">
+                            <div className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm">
+                              <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wide text-teal-700">
+                                Tanggal Lahir
                               </h3>
-                              {item.statusKeanggotaan}
+                              <div className="space-y-1 text-sm text-slate-600">
+                                <div className="font-semibold text-slate-800">
+                                  {trimText(item.tempatLahir) || "-"}
+                                </div>
+                                <div>{formatDate(item.tanggalLahir)}</div>
+                                <div className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                                  {calculateAge(item.tanggalLahir)}
+                                </div>
+                                <div className="pt-1 text-xs text-slate-400">
+                                  Pensiun:{" "}
+                                  <span className="font-semibold text-slate-600">
+                                    {item.prediksiPensiun
+                                      ? formatRetirementDate(item.prediksiPensiun)
+                                      : "-"}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-                            <div className="text-left mt-1">
-                              <span className="text-xs text-gray-400">
-                                {item.updatedAt && item.updatedAt.length >= 3
-                                  ? `Update: ${String(item.updatedAt[2]).padStart(2, "0")}-${String(item.updatedAt[1]).padStart(2, "0")}-${item.updatedAt[0]}`
-                                  : ""}
-                              </span>
+                            <div className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm">
+                              <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-teal-700">
+                                <FaBriefcase className="text-[10px]" />
+                                Unit Kerja
+                              </h3>
+                              <div className="space-y-1 text-sm text-slate-600">
+                                <div className="font-semibold text-slate-800">
+                                  {trimText(item.cabang) || "-"}
+                                </div>
+                                <div>{trimText(item.unitKerja) || "-"}</div>
+                                <div className="text-xs text-slate-400">
+                                  No. Rekening:{" "}
+                                  <span className="font-semibold text-slate-600">
+                                    {trimText(item.nomorRekening) || "-"}
+                                  </span>
+                                </div>
+                                <div className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                                  {item.pangkatGolongan || "-"}
+                                </div>
+                              </div>
+                            </div>
+                            <div className="rounded-xl border border-slate-200 bg-white p-4 text-left shadow-sm sm:col-span-2">
+                              <h3 className="mb-2 flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-teal-700">
+                                <FaMapMarkerAlt className="text-[10px]" />
+                                Keterangan
+                              </h3>
+                              <div className="flex flex-wrap items-center justify-center gap-2 text-sm">
+                                <span
+                                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                                    isActiveMember
+                                      ? "bg-teal-50 text-teal-700 ring-teal-100"
+                                      : "bg-rose-50 text-rose-700 ring-rose-200"
+                                  }`}
+                                >
+                                  {item.statusKeanggotaan || "-"}
+                                </span>
+                                {(() => {
+                                  const isDaspenVerified =
+                                    item.pesertaDaspen === "Ya" ||
+                                    filesByNip.find(
+                                      (file) =>
+                                        String(file?.nip) === String(item.nip),
+                                    )?.verifikasi === true;
+                                  return (
+                                    <span
+                                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ${
+                                        isDaspenVerified
+                                          ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+                                          : "bg-rose-50 text-rose-700 ring-rose-200"
+                                      }`}
+                                    >
+                                      {isDaspenVerified
+                                        ? "Terdaftar Daspen"
+                                        : "Belum Terdaftar Daspen"}
+                                    </span>
+                                  );
+                                })()}
+                              </div>
+                              <div className="mt-3 flex flex-col items-center text-center">
+                                {locationValid ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      title="Buka lokasi di Google Maps"
+                                      onClick={() =>
+                                        window.open(
+                                          mapsUrl,
+                                          "_blank",
+                                          "noopener,noreferrer",
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+                                    >
+                                      <FaMapMarkerAlt className="text-rose-500" />
+                                      <span>
+                                        {formatCoordinate(item.latitude)},{" "}
+                                        {formatCoordinate(item.longitude)}
+                                      </span>
+                                    </button>
+                                    <div className="mt-3 h-[300px] w-full overflow-hidden rounded-xl border border-slate-200 sm:h-[400px]">
+                                      <MapComponent
+                                        latitude={Number(item.latitude)}
+                                        longitude={Number(item.longitude)}
+                                      />
+                                    </div>
+                                  </>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-medium text-slate-400">
+                                    <FaMapMarkerAlt className="text-slate-300" />
+                                    Lokasi belum tersedia
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
-                          <div>
-                            <h3 className="font-semibold text-center">Aksi:</h3>
-                            <div className="flex justify-center space-x-2 mt-2">
-                              <Button
-                                className="text-white bg-blue-500 hover:bg-blue-600 p-2 border rounded-md"
-                                title="Edit Data"
+                          <div className="w-full max-w-2xl rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+                            <h3 className="mb-3 flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-teal-700">
+                              Aksi
+                            </h3>
+                            <div className="flex flex-wrap justify-center gap-2">
+                              <button
+                                type="button"
+                                aria-label="Edit Data Anggota"
+                                title="Edit Data Anggota"
+                                className={`${ACTION_BTN} bg-blue-600 hover:bg-blue-700`}
                                 onClick={() => {
                                   sessionStorage.setItem("anggotaId", item.id);
                                   handleEditClick();
                                 }}
                               >
-                                <FaEdit className="w-4 h-4" />
-                              </Button>
+                                <FaEdit style={ACTION_ICON_STYLE} />
+                              </button>
 
                               {sessionStorage.getItem("role") ===
                                 "SUPERADMIN" ||
-                                sessionStorage.getItem("role") === "ADMIN" ? (
-                                <Button
-                                  className="text-white bg-cyan-500 hover:bg-cyan-600 p-2 border rounded-md"
-                                  title="Mutasi"
+                              sessionStorage.getItem("role") === "ADMIN" ? (
+                                <button
+                                  type="button"
+                                  aria-label="Mutasi Anggota"
+                                  title="Mutasi Anggota"
+                                  className={`${ACTION_BTN} bg-cyan-600 hover:bg-cyan-700`}
                                   onClick={() => {
                                     sessionStorage.setItem(
                                       "anggotaId",
@@ -2478,22 +3384,27 @@ const DataTable = ({
                                     openModal(item);
                                   }}
                                 >
-                                  <FaExchangeAlt className="w-4 h-4" />
-                                </Button>
+                                  <FaExchangeAlt style={ACTION_ICON_STYLE} />
+                                </button>
                               ) : (
-                                <Button
-                                  className="text-white bg-cyan-500 hover:bg-cyan-600 p-2 border rounded-md"
-                                  title="Mutasi"
-                                  disabled
+                                <span
+                                  role="button"
+                                  aria-disabled="true"
+                                  aria-label="Mutasi Anggota"
+                                  title="Mutasi Anggota (tidak tersedia)"
+                                  className={ACTION_BTN_DISABLED}
                                 >
-                                  <FaExchangeAlt className="w-4 h-4" />
-                                </Button>
+                                  <FaExchangeAlt style={ACTION_ICON_STYLE} />
+                                </span>
                               )}
 
                               {sessionStorage.getItem("role") ===
                                 "SUPERADMIN" ? (
-                                <Button
-                                  className="text-white bg-red-500 hover:bg-red-600 p-2 border rounded-md"
+                                <button
+                                  type="button"
+                                  aria-label="Hapus Data Anggota"
+                                  title="Hapus Data Anggota"
+                                  className={`${ACTION_BTN} bg-rose-600 hover:bg-rose-700`}
                                   onClick={() => {
                                     sessionStorage.setItem(
                                       "anggotaId",
@@ -2502,21 +3413,22 @@ const DataTable = ({
                                     setIsPopupVisible(true);
                                   }}
                                 >
-                                  <FaExclamationTriangle className="w-4 h-4" />
-                                </Button>
+                                  <FaTrashAlt style={ACTION_ICON_STYLE} />
+                                </button>
                               ) : (
-                                <Button
-                                  className="text-white bg-red-500 p-2 border rounded-md cursor-not-allowed opacity-50"
-                                  title="Lapor"
-                                  type="button"
-                                  disabled
+                                <span
+                                  role="button"
+                                  aria-disabled="true"
+                                  aria-label="Hapus Data Anggota"
+                                  title="Hapus Data Anggota (hanya Superadmin)"
+                                  className={ACTION_BTN_DISABLED}
                                 >
-                                  <FaExclamationTriangle className="w-4 h-4" />
-                                </Button>
+                                  <FaTrashAlt style={ACTION_ICON_STYLE} />
+                                </span>
                               )}
                               {isPopupVisible && (
-                                <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-10 z-40 w-screen h-screen">
-                                  <div className="bg-white p-6 rounded-lg shadow-md w-96">
+                                <div className="fixed inset-0 z-40 flex h-screen w-screen items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
+                                  <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
                                     <h2 className="text-xl text-center mb-4">
                                       Apakah Anda Yakin ingin Menghapus Data
                                       Anggota ini?
@@ -2538,19 +3450,34 @@ const DataTable = ({
                                   </div>
                                 </div>
                               )}
-                              <Link
-                                href={`https://wa.me/62${item.nomorHp}`}
-                                className="text-white bg-green-500 p-2 border rounded-md"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                <FaWhatsapp className="w-4 h-4" title="WA" />
-                              </Link>
+                              {waNumber ? (
+                                <Link
+                                  href={`https://wa.me/${waNumber}`}
+                                  className={`${ACTION_BTN} bg-emerald-500 hover:bg-emerald-600`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Kirim WhatsApp"
+                                  aria-label="Kirim WhatsApp"
+                                >
+                                  <FaWhatsapp style={ACTION_ICON_STYLE} />
+                                </Link>
+                              ) : (
+                                <span
+                                  role="button"
+                                  aria-disabled="true"
+                                  className={ACTION_BTN_DISABLED}
+                                  title="Nomor HP tidak tersedia"
+                                  aria-label="Nomor HP tidak tersedia"
+                                >
+                                  <FaWhatsapp style={ACTION_ICON_STYLE} />
+                                </span>
+                              )}
                               <div>
-                                <Button
+                                <button
                                   type="button"
-                                  className="text-white bg-blue-500 hover:bg-blue-600 p-2 border rounded-md"
+                                  aria-label="Data Daspen"
                                   title="Data Daspen"
+                                  className={`${ACTION_BTN} bg-indigo-600 hover:bg-indigo-700`}
                                   onClick={() => {
                                     sessionStorage.setItem(
                                       "anggotaId",
@@ -2559,11 +3486,13 @@ const DataTable = ({
                                     handleDataDaspen();
                                   }}
                                 >
-                                  Daspen
-                                </Button>
+                                  <FaFileInvoiceDollar
+                                    style={ACTION_ICON_STYLE}
+                                  />
+                                </button>
                                 {isPopupDaspen && daspenData && (
-                                  <div className="fixed inset-0 flex justify-center items-center bg-black bg-opacity-50 z-50">
-                                    <div className="bg-white p-6 rounded-md w-11/12 sm:w-8/12 md:w-6/12 lg:w-5/12 xl:w-4/12 relative max-h-[80vh] overflow-y-auto">
+                                  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm">
+                                    <div className="relative max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
                                       <button
                                         onClick={closePopup}
                                         className="absolute top-2 right-2 p-2 bg-white rounded-full"
@@ -2571,8 +3500,19 @@ const DataTable = ({
                                         <FaTimes className="h-6 w-6 text-red-600" />
                                       </button>
 
-                                      <h2 className="text-xl font-bold">
+                                      <h2 className="text-xl font-bold flex items-center gap-2 flex-wrap">
                                         Data Daspen
+                                        <span
+                                          className={`text-base font-semibold px-3 py-1 rounded-full ${
+                                            daspenData.verifikasi === true
+                                              ? "bg-green-100 text-green-800"
+                                              : "bg-red-100 text-red-800"
+                                          }`}
+                                        >
+                                          {daspenData.verifikasi === true
+                                            ? "Sudah Sinkronisasi"
+                                            : "Belum Sinkronisasi"}
+                                        </span>
                                       </h2>
 
                                       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2749,16 +3689,33 @@ const DataTable = ({
                                             </a>
                                           </div>
                                           <div>
-                                            <div className="flex items-center space-x-2">
+                                            <div className="flex flex-wrap items-center gap-2">
                                               <button
                                                 onClick={handleSync}
-                                                className="bg-blue-500 text-white px-3 py-1 rounded-md text-sm hover:bg-blue-600 transform hover:scale-105 transition-all duration-300"
-                                                disabled={loadingButton}
+                                                className="bg-blue-500 text-white px-3 py-1 rounded-md text-sm hover:bg-blue-600 transform hover:scale-105 transition-all duration-300 disabled:opacity-60"
+                                                disabled={
+                                                  loadingButton || loadingCancel
+                                                }
                                               >
                                                 {loadingButton
                                                   ? "Sinkronisasi..."
                                                   : "Sinkronisasi"}
                                               </button>
+                                              {daspenData.verifikasi === true && (
+                                                <button
+                                                  type="button"
+                                                  onClick={handleCancelSync}
+                                                  className="bg-red-500 text-white px-3 py-1 rounded-md text-sm hover:bg-red-600 transform hover:scale-105 transition-all duration-300 disabled:opacity-60"
+                                                  disabled={
+                                                    loadingCancel ||
+                                                    loadingButton
+                                                  }
+                                                >
+                                                  {loadingCancel
+                                                    ? "Membatalkan..."
+                                                    : "Batalkan Sinkronisasi"}
+                                                </button>
+                                              )}
                                               <FontAwesomeIcon
                                                 icon={faInfoCircle}
                                                 className="w-6 h-6 text-blue-500 cursor-pointer hover:text-blue-600"
@@ -2840,11 +3797,12 @@ const DataTable = ({
                               {["SUPERADMIN", "ADMIN"].includes(
                                 sessionStorage.getItem("role"),
                               ) && (
-                                  <div className="flex justify-center">
-                                    <Button
+                                  <div className="flex flex-wrap justify-center gap-2">
+                                    <button
                                       type="button"
-                                      className="bg-gradient-to-r from-green-500 to-green-400 hover:from-green-600 hover:to-green-500 text-white p-2 border-none rounded-md shadow-md transition-all duration-200 ease-in-out flex items-center gap-2"
+                                      aria-label="Detail Anggota"
                                       title="Detail Anggota"
+                                      className={`${ACTION_BTN} bg-emerald-500 hover:bg-emerald-600`}
                                       onClick={() => {
                                         sessionStorage.setItem(
                                           "anggotaId",
@@ -2853,41 +3811,20 @@ const DataTable = ({
                                         handleDetailAnggota();
                                       }}
                                     >
-                                      Detail Anggota
-                                    </Button>
+                                      <FaIdCard style={ACTION_ICON_STYLE} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      aria-label="Detail History"
+                                      title="Detail History"
+                                      className={`${ACTION_BTN} bg-teal-600 hover:bg-teal-700`}
+                                      onClick={() => handleDetailHistory(item.npaPgri)}
+                                    >
+                                      <FaHistory style={ACTION_ICON_STYLE} />
+                                    </button>
                                   </div>
                                 )}
                             </div>
-                          </div>
-                          <div className="text-center mt-4 w-full">
-                            <h3 className="font-semibold">Lokasi:</h3>
-                            {item.latitude && item.longitude ? (
-                              <>
-                                <p>
-                                  {item.latitude.toFixed(6)},{" "}
-                                  {item.longitude.toFixed(6)}
-                                </p>
-                                <div className="mt-8">
-                                  <div
-                                    className="relative w-full"
-                                    style={{
-                                      height: "400px",
-                                      maxWidth: "800px",
-                                      margin: "0 auto",
-                                    }}
-                                  >
-                                    <MapComponent
-                                      latitude={item.latitude}
-                                      longitude={item.longitude}
-                                    />
-                                  </div>
-                                </div>
-                              </>
-                            ) : (
-                              <p className="text-gray-500">
-                                Lokasi tidak tersedia
-                              </p>
-                            )}
                           </div>
                         </div>
                       </td>
@@ -2896,23 +3833,30 @@ const DataTable = ({
                   
                   {zoomedImage && (
                     <div
-                      className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
+                      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/35 p-4"
                       onClick={() => setZoomedImage(null)}
                     >
-                      <div className="relative flex flex-col items-center animate-in zoom-in duration-200">
+                      <div
+                        className="relative flex flex-col items-center gap-3 animate-in zoom-in duration-200"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button
-                          className="absolute -top-3 -right-3 bg-white text-gray-600 hover:text-red-500 hover:bg-gray-100 shadow-md rounded-full w-8 h-8 flex items-center justify-center text-xl font-bold z-50 border border-gray-200 transition-colors"
+                          type="button"
+                          aria-label="Tutup foto"
+                          className="absolute -top-3 -right-3 z-50 flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 bg-white text-xl font-bold text-gray-600 shadow-md transition-colors hover:bg-gray-100 hover:text-red-500"
                           onClick={() => setZoomedImage(null)}
                         >
                           &times;
                         </button>
 
                         <img
-                          src={zoomedImage}
-                          alt="Zoomed Profil"
-                          className="max-w-[250px] md:max-w-[400px] max-h-[85vh] object-contain rounded-lg shadow-[0_20px_50px_rgba(0,0,0,0.1)] border-4 border-white bg-white"
-                          onClick={(e) => e.stopPropagation()}
+                          src={zoomedImage.src}
+                          alt={`Foto ${zoomedImage.name}`}
+                          className="max-w-[80vw] max-h-[70vh] rounded-xl border-4 border-white bg-white object-contain shadow-[0_20px_50px_rgba(0,0,0,0.25)] sm:max-w-[400px]"
                         />
+                        <p className="max-w-[90vw] rounded-lg bg-slate-900/75 px-4 py-1.5 text-center text-sm font-bold text-white shadow-lg sm:text-base">
+                          {zoomedImage.name}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -2921,25 +3865,33 @@ const DataTable = ({
             })
           )}
         </tbody>
-      </table>
+        </table>
+      </div>
       <Modal
         isOpen={isModalOpen}
         onRequestClose={closeModal}
         contentLabel="Mutation Actions"
         className="fixed inset-0 flex items-center justify-center p-4"
-        overlayClassName="fixed inset-0 bg-black bg-opacity-50"
+        overlayClassName="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
       >
-        <div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-md">
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-xl font-bold">Mutasi Anggota</h2>
+        <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
+                <FaExchangeAlt className="h-3.5 w-3.5" />
+              </span>
+              Mutasi Anggota
+            </h2>
             <button
-              className="text-2xl font-bold text-gray-700 hover:text-red-500 focus:outline-none"
+              type="button"
+              aria-label="Tutup"
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-rose-600"
               onClick={closeModal}
             >
-              x
+              <FaTimes />
             </button>
           </div>
-          <div className="flex flex-col items-center gap-4 p-4 rounded-md shadow-md bg-white">
+          <div className="flex flex-col items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
             <div className="w-full flex justify-center mb-4">
               <Image
                 src={
@@ -2959,7 +3911,7 @@ const DataTable = ({
                   Nama Lengkap:
                 </p>
                 <p className="text-base text-gray-900">
-                  {currentItem?.namaLengkap || "-"}
+                  {trimText(currentItem?.namaLengkap) || "-"}
                 </p>
                 <p className="font-semibold text-gray-700 text-sm mt-4">
                   Cabang:
@@ -2987,7 +3939,7 @@ const DataTable = ({
           <div className="space-y-2 mt-4">
             <div>
               <Button
-                className="w-full bg-teal-700 hover:bg-teal-500"
+                className="w-full rounded-xl bg-teal-600 font-semibold text-white shadow-sm hover:bg-teal-700"
                 onClick={handlePindahCabangUnit}
               >
                 Pindah Cabang dan Unit Kerja
@@ -2995,15 +3947,15 @@ const DataTable = ({
             </div>
             <div>
               <Button
-                className="w-full bg-teal-700 hover:bg-teal-500"
+                className="w-full rounded-xl bg-teal-600 font-semibold text-white shadow-sm hover:bg-teal-700"
                 onClick={handlePopupKeluar}
               >
                 Keluar Anggota
               </Button>
 
               {popupVisibleKeluar && (
-  <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-center z-50">
-    <div className="bg-white rounded-lg p-6 w-11/12 sm:w-2/5 md:w-1/3 lg:w-1/4 text-center shadow-lg max-w-md">
+  <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
       <h2 className="text-lg font-semibold text-gray-800">
         Konfirmasi Keluar Anggota
       </h2>
@@ -3042,14 +3994,14 @@ const DataTable = ({
             </div>
             <div>
               <Button
-                className="w-full bg-teal-700 hover:bg-teal-500"
+                className="w-full rounded-xl bg-teal-600 font-semibold text-white shadow-sm hover:bg-teal-700"
                 onClick={handlePopup}
               >
                 Pensiun
               </Button>
               {popupVisible && (
-                <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-center z-50">
-                  <div className="bg-white rounded-lg p-6 w-11/12 sm:w-2/5 md:w-1/3 lg:w-1/4 text-center shadow-lg max-w-md">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+                  <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
                     <h2 className="text-lg font-semibold text-gray-800">
                       Apakah Anda yakin ?
                     </h2>
@@ -3076,14 +4028,14 @@ const DataTable = ({
             </div>
             <div>
               <Button
-                className="w-full bg-teal-700 hover:bg-teal-500"
+                className="w-full rounded-xl bg-teal-600 font-semibold text-white shadow-sm hover:bg-teal-700"
                 onClick={handlePopupAktivasi}
               >
                 Aktivasi Anggota
               </Button>
               {popupVisibleAktifasi && (
-                <div className="fixed inset-0 bg-gray-900 bg-opacity-50 flex justify-center items-center z-50">
-                  <div className="bg-white rounded-lg p-6 w-11/12 sm:w-2/5 md:w-1/3 lg:w-1/4 text-center shadow-lg max-w-md">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+                  <div className="w-full max-w-sm rounded-2xl bg-white p-5 text-center shadow-2xl">
                     <h2 className="text-lg font-semibold text-gray-800">
                       Apakah Anda yakin ?
                     </h2>
@@ -3112,6 +4064,92 @@ const DataTable = ({
           </div>
         </div>
       </Modal>
+
+      {cancelConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[9998] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+          onClick={closeCancelConfirm}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-sync-title"
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-[0_24px_70px_-12px_rgba(15,23,42,0.45)] ring-1 ring-slate-900/5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-4 p-5 sm:p-6">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-red-50 text-red-600 ring-8 ring-red-50/60">
+                <FaExclamationTriangle className="h-5 w-5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3
+                  id="cancel-sync-title"
+                  className="text-lg font-bold text-slate-900"
+                >
+                  Batalkan Sinkronisasi Daspen?
+                </h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  Status anggota akan diubah menjadi{" "}
+                  <span className="font-semibold text-slate-800">
+                    Belum Terdaftar Daspen
+                  </span>{" "}
+                  dan nominal Daspen pada By Nominal dinonaktifkan menjadi 0.
+                </p>
+                {(daspenData?.namaAnggota || daspenData?.nip) && (
+                  <div className="mt-3 rounded-xl bg-slate-50 px-3.5 py-3 ring-1 ring-slate-200/80">
+                    {daspenData?.namaAnggota && (
+                      <p className="truncate text-sm font-semibold text-slate-800">
+                        {daspenData.namaAnggota}
+                      </p>
+                    )}
+                    {daspenData?.nip && (
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        NIP {daspenData.nip}
+                      </p>
+                    )}
+                  </div>
+                )}
+                <p className="mt-3 flex items-start gap-1.5 text-xs text-slate-500">
+                  <FontAwesomeIcon
+                    icon={faInfoCircle}
+                    className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-500"
+                  />
+                  Anda dapat menyinkronkan ulang data ini kapan saja dari menu
+                  Data Daspen.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-end">
+              <button
+                type="button"
+                onClick={closeCancelConfirm}
+                disabled={loadingCancel}
+                className="inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={confirmCancelSync}
+                disabled={loadingCancel}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-red-500/20 transition hover:from-red-700 hover:to-rose-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+              >
+                {loadingCancel ? (
+                  <>
+                    <ClipLoader color="#ffffff" size={14} />
+                    <span>Membatalkan...</span>
+                  </>
+                ) : (
+                  <>
+                    <FaTrashAlt className="h-3.5 w-3.5" />
+                    <span>Ya, Batalkan</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
@@ -3133,23 +4171,29 @@ const PopupDetail = ({
   };
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center bg-gray-800 bg-opacity-60 z-50 transition-opacity duration-300 ease-in-out">
-      <div className="bg-white p-4 sm:p-8 rounded-lg shadow-xl w-full max-w-lg transform transition-transform duration-300 ease-in-out">
-        <div className="flex justify-between items-center mb-4 sm:mb-6">
-          <h2 className="text-lg sm:text-xl font-bold text-gray-900">
-            Detail Anggota
-          </h2>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 backdrop-blur-sm">
+      <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white shadow-2xl">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-gradient-to-r from-teal-700 to-emerald-600 px-5 py-4 text-white">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15">
+              <FaIdCard />
+            </span>
+            <h2 className="text-base font-bold tracking-tight sm:text-lg">
+              Detail Anggota
+            </h2>
+          </div>
           <button
             onClick={handleClosePopup}
-            className="text-red-500 hover:text-gray-900 transition-colors duration-300 ease-in-out"
+            aria-label="Tutup"
+            className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 text-white transition hover:bg-white/25 active:scale-95"
           >
-            <FontAwesomeIcon icon={faTimesCircle} size="lg" />
+            <FaTimes />
           </button>
         </div>
 
-        <div className="flex flex-col space-y-4 sm:space-y-6">
+        <div className="space-y-5 p-5">
           {/* Profile Image */}
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center gap-2.5">
             <Image
               src={
                 fotoBase64[selectedRowIndex]
@@ -3159,91 +4203,103 @@ const PopupDetail = ({
               width={80}
               height={80}
               alt="Anggota Foto"
-              className="rounded-full"
+              className="h-20 w-20 rounded-full object-cover ring-4 ring-teal-50"
             />
-          </div>
-
-          {/* Verification Badge */}
-          <div className="text-center">
             {!selectedRow.isVerified && (
-              <Badge variant="destructive" className="">
-                <FontAwesomeIcon
-                  icon={faTimesCircle}
-                  className="mr-1 p-1 text-white"
-                  size="lg"
-                />
-                <span>Belum Terverifikasi</span>
-              </Badge>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">
+                <FaExclamationCircle className="text-[11px]" />
+                Belum Terverifikasi
+              </span>
             )}
           </div>
 
           {/* User Details */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-gray-700 mb-4">
-            <div>
-              <p className="font-medium text-gray-600">Nama Lengkap:</p>
-              <p>{selectedRow.namaLengkap}</p>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Nama Lengkap
+              </p>
+              <p className="mt-0.5 break-words text-sm font-semibold text-slate-800">
+                {trimText(selectedRow.namaLengkap) || "-"}
+              </p>
             </div>
-            <div>
-              <p className="font-medium text-gray-600">Email:</p>
-              <p>{selectedRow.email}</p>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Email
+              </p>
+              <p className="mt-0.5 break-words text-sm font-semibold text-slate-800">
+                {selectedRow.email || "-"}
+              </p>
             </div>
-            <div>
-              <p className="font-medium text-gray-600">NPA PGRI:</p>
-              <p>{selectedRow.npaPgri}</p>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                NPA PGRI
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                {selectedRow.npaPgri || "-"}
+              </p>
             </div>
-            <div>
-              <p className="font-medium text-gray-600">NIK:</p>
-              <p>{selectedRow.nik}</p>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                NIK
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                {selectedRow.nik || "-"}
+              </p>
             </div>
-          </div>
-
-          {/* Additional Details */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-gray-700">
-            <div>
-              <p className="font-medium text-gray-600">Cabang:</p>
-              <p>{selectedRow.cabang}</p>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Cabang
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                {selectedRow.cabang || "-"}
+              </p>
             </div>
-            <div>
-              <p className="font-medium text-gray-600">Unit Kerja:</p>
-              <p>{selectedRow.unitKerja}</p>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Unit Kerja
+              </p>
+              <p className="mt-0.5 text-sm font-semibold text-slate-800">
+                {selectedRow.unitKerja || "-"}
+              </p>
             </div>
-            <div>
-              <p className="font-medium text-gray-600">Nomor Hp:</p>
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Nomor HP
+              </p>
               <a
-                href={`https://wa.me/${selectedRow.nomorHp.replace(
-                  /^0/,
-                  "62",
-                )}`}
+                href={`https://wa.me/${cleanPhoneNumber(selectedRow.nomorHp)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center text-green-500"
+                className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-600 hover:text-emerald-700 hover:underline"
               >
-                <FontAwesomeIcon icon={faWhatsapp} className="mr-2" size="lg" />
-                <span>{selectedRow.nomorHp}</span>
+                <FaWhatsapp className="text-base" />
+                <span>{selectedRow.nomorHp || "-"}</span>
               </a>
             </div>
-
-            <div>
-              <p className="font-medium text-gray-600 mr-4">Status:</p>
-              <div className="flex text-center justify-between px-1">
-                <Button className="w-24 hover:bg-green-600">
-                  <FontAwesomeIcon
-                    icon={faCheckCircle}
-                    size="2xl"
-                    className="cursor-pointer"
-                    onClick={() => handleVerifyUserClick(selectedRow.id)}
-                  />
-                </Button>
-                <Button
-                  className="w-24 bg-red-500 hover:bg-red-600"
-                  onClick={() => setShowConfirmReject(true)}
+            <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                Status Verifikasi
+              </p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleVerifyUserClick(selectedRow.id)}
+                  aria-label="Verifikasi anggota"
+                  title="Verifikasi"
+                  className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-600 active:scale-95"
                 >
-                  <FontAwesomeIcon
-                    icon={faTimesCircle}
-                    size="2xl"
-                    className="cursor-pointer"
-                  />
-                </Button>
+                  <FaCheckCircle /> Verifikasi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmReject(true)}
+                  aria-label="Tolak verifikasi anggota"
+                  title="Tolak"
+                  className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-rose-500 text-xs font-semibold text-white shadow-sm transition hover:bg-rose-600 active:scale-95"
+                >
+                  <FaTimesCircle /> Tolak
+                </button>
               </div>
             </div>
           </div>
@@ -3252,20 +4308,25 @@ const PopupDetail = ({
 
       {/* Confirmation Popup */}
       {showConfirmReject && (
-        <div className="fixed inset-0 flex items-center justify-center bg-gray-800 bg-opacity-75 z-60">
-          <div className="bg-white p-6 rounded-lg shadow-lg w-96">
-            <p className="text-center text-gray-800 font-semibold mb-4">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <FaExclamationTriangle className="h-5 w-5" />
+            </div>
+            <p className="mt-3 text-center text-sm font-semibold text-slate-800">
               Apa Anda yakin tidak memverifikasi Anggota ini?
             </p>
-            <div className="flex justify-center space-x-4">
+            <div className="mt-5 flex justify-center gap-2.5">
               <button
-                className="px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                type="button"
+                className="h-10 flex-1 rounded-xl bg-rose-500 text-sm font-semibold text-white transition hover:bg-rose-600 active:scale-95"
                 onClick={handleRejectConfirmation}
               >
                 Ya
               </button>
               <button
-                className="px-4 py-2 bg-gray-300 text-gray-700 rounded-lg hover:bg-gray-400"
+                type="button"
+                className="h-10 flex-1 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-600 transition hover:bg-slate-50 active:scale-95"
                 onClick={() => setShowConfirmReject(false)}
               >
                 Tidak
@@ -3299,49 +4360,70 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
   if (totalPages <= 1) return null;
 
   return (
-    <div className="flex justify-center mt-4 gap-1">
-      <button
-        onClick={() => onPageChange(0)}
-        disabled={currentPage === 0}
-        className="px-3 py-1 border rounded bg-white hover:bg-gray-50 disabled:opacity-50 text-sm"
-      >
-        First
-      </button>
-      <button
-        onClick={() => onPageChange(Math.max(currentPage - 1, 0))}
-        disabled={currentPage === 0}
-        className="px-3 py-1 border rounded bg-white hover:bg-gray-50 disabled:opacity-50 text-sm"
-      >
-        Prev
-      </button>
-
-      {getVisiblePages().map((page) => (
+    <div className="mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-sm sm:flex-row">
+      <p className="text-xs text-slate-500 sm:text-sm">
+        Halaman{" "}
+        <span className="font-bold text-slate-800">{currentPage + 1}</span>{" "}
+        dari <span className="font-bold text-slate-800">{totalPages}</span>
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-1.5">
         <button
-          key={page}
-          onClick={() => onPageChange(page - 1)}
-          className={`px-3 py-1 border rounded text-sm ${page - 1 === currentPage
-            ? "bg-blue-500 text-white"
-            : "bg-white hover:bg-gray-50"
-            }`}
+          type="button"
+          onClick={() => onPageChange(0)}
+          disabled={currentPage === 0}
+          aria-label="Halaman pertama"
+          title="Halaman pertama"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs text-slate-600 shadow-sm transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600"
         >
-          {page}
+          <FaAngleDoubleLeft />
         </button>
-      ))}
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.max(currentPage - 1, 0))}
+          disabled={currentPage === 0}
+          aria-label="Halaman sebelumnya"
+          title="Sebelumnya"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs text-slate-600 shadow-sm transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600"
+        >
+          <FaChevronLeft />
+        </button>
 
-      <button
-        onClick={() => onPageChange(Math.min(currentPage + 1, totalPages - 1))}
-        disabled={currentPage === totalPages - 1}
-        className="px-3 py-1 border rounded bg-white hover:bg-gray-50 disabled:opacity-50 text-sm"
-      >
-        Next
-      </button>
-      <button
-        onClick={() => onPageChange(totalPages - 1)}
-        disabled={currentPage === totalPages - 1}
-        className="px-3 py-1 border rounded bg-white hover:bg-gray-50 disabled:opacity-50 text-sm"
-      >
-        Last
-      </button>
+        {getVisiblePages().map((page) => (
+          <button
+            type="button"
+            key={page}
+            onClick={() => onPageChange(page - 1)}
+            className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-3 text-sm font-semibold transition ${
+              page - 1 === currentPage
+                ? "bg-teal-600 text-white shadow-sm shadow-teal-600/25"
+                : "border border-slate-200 bg-white text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700"
+            }`}
+          >
+            {page}
+          </button>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.min(currentPage + 1, totalPages - 1))}
+          disabled={currentPage === totalPages - 1}
+          aria-label="Halaman berikutnya"
+          title="Berikutnya"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs text-slate-600 shadow-sm transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600"
+        >
+          <FaChevronRight />
+        </button>
+        <button
+          type="button"
+          onClick={() => onPageChange(totalPages - 1)}
+          disabled={currentPage === totalPages - 1}
+          aria-label="Halaman terakhir"
+          title="Halaman terakhir"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-xs text-slate-600 shadow-sm transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-slate-200 disabled:hover:bg-white disabled:hover:text-slate-600"
+        >
+          <FaAngleDoubleRight />
+        </button>
+      </div>
     </div>
   );
 };

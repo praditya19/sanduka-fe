@@ -14,6 +14,27 @@ import { useRouter } from "next/navigation";
 import { useMute } from "../MuteContext";
 import PencarianAnggota from "../_components/PencarianAnggota";
 
+// Foto register_admin tersimpan single-base64, register_user double-base64.
+const normalizeFotoBase64 = (foto) => {
+  if (!foto) return null;
+  const s = String(foto).trim();
+  if (s.startsWith("data:")) {
+    const i = s.indexOf("base64,");
+    return i >= 0 ? s.slice(i + 7) : null;
+  }
+  try {
+    const dec = atob(s);
+    if (
+      dec.startsWith("/9j/") ||
+      dec.startsWith("iVBOR") ||
+      dec.startsWith("R0lGOD")
+    ) {
+      return dec;
+    }
+  } catch (e) {}
+  return s;
+};
+
 const HeaderMobile = ({ showBack = true }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [emailCount, setEmailCount] = useState(0);
@@ -68,17 +89,7 @@ const HeaderMobile = ({ showBack = true }) => {
 
       setUserData(response);
 
-      if (response?.foto) {
-        try {
-          const decodedString = atob(response.foto);
-          setFotoBase64(decodedString);
-        } catch (error) {
-          console.error("Error decoding Base64:", error);
-          setFotoBase64(null);
-        }
-      } else {
-        setFotoBase64(null);
-      }
+      setFotoBase64(normalizeFotoBase64(response?.foto));
 
       setLoading(false);
     } catch (error) {
@@ -301,7 +312,7 @@ const HeaderMobile = ({ showBack = true }) => {
                 <div className="absolute right-0 top-full mt-2 w-48 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 text-slate-800">
                   <div className="px-3 py-2 border-b border-slate-100 mb-1">
                     <p className="text-xs font-bold text-slate-900 truncate">
-                      {sessionStorage.getItem("nama") || "Pengguna"}
+                      {userData?.namaLengkap || userData?.nama || sessionStorage.getItem("nama") || "Pengguna"}
                     </p>
                     <p className="text-[11px] text-slate-500 truncate">
                       {sessionStorage.getItem("cabang") || "PGRI Jepara"}

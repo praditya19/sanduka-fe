@@ -119,7 +119,7 @@ const Page = () => {
   const [isFiltered, setIsFiltered] = useState(false);
   const [notification, setNotification] = useState(null);
   const [fetchedPages, setFetchedPages] = useState([]);
-  const itemsPerPage = 10;
+  const itemsPerPage = 50;
   const [selectedStatus, setSelectedStatus] = useState("Aktif");
   // end
   const [isMobile, setIsMobile] = useState(false);
@@ -206,7 +206,7 @@ const Page = () => {
     const value = e.target.value;
     setSearchText(value);
     setCurrentPage(1);
-    fetchPensiunData(0, 10, selectedCabang, value, selectedMonth, selectedYear, selectedStatus);
+    fetchPensiunData(0, itemsPerPage, selectedCabang, value, selectedMonth, selectedYear, selectedStatus);
   };
 
   useEffect(() => {
@@ -429,10 +429,6 @@ const Page = () => {
   };
 
   useEffect(() => {
-    applyFilters("", "");
-  }, []);
-
-  useEffect(() => {
     fetchPensiunData(0, itemsPerPage, "", "", "", "", "Aktif");
 
     const role = sessionStorage.getItem("role");
@@ -511,14 +507,44 @@ const Page = () => {
     }
   };
 
-  const handleWhatsApp = (nomorHp) => {
+  const handleWhatsApp = (pensiun) => {
     try {
+      const nomorHp = pensiun?.nomorHp;
       if (nomorHp) {
         let phoneNumber = nomorHp.startsWith("0")
           ? `+62${nomorHp.slice(1)}`
           : nomorHp;
 
-        const whatsappUrl = `https://wa.me/${phoneNumber}`;
+        const nama = pensiun?.namaLengkap || "-";
+        const tanggalLahir = pensiun?.tanggalLahir
+          ? formatDate(pensiun.tanggalLahir)
+          : "-";
+        const cabang = pensiun?.cabang || "-";
+        const unitKerja = pensiun?.unitKerja || "-";
+        const tmtPurnaTugas = pensiun?.prediksiPensiun
+          ? formatDate(pensiun.prediksiPensiun)
+          : "-";
+
+        const pesan = `🌹 SELAMAT PURNA TUGAS 🌹
+
+Dengan penuh rasa hormat dan penghargaan, Pengurus PGRI Kabupaten Jepara menyampaikan ucapan selamat memasuki masa purna tugas kepada:
+
+👤 Nama: ${nama}
+📅 Tanggal Lahir: ${tanggalLahir}
+🏫 Cabang: ${cabang}
+🏢 Unit Kerja: ${unitKerja}
+📌 TMT Purna Tugas: ${tmtPurnaTugas}
+
+Purna tugas bukanlah akhir dari pengabdian, melainkan awal perjalanan baru untuk menikmati kehidupan dengan penuh kebahagiaan.
+
+Semoga senantiasa diberikan kesehatan, kebahagiaan, umur panjang yang berkah, serta kemudahan dalam setiap langkah.
+
+Terima kasih atas segala dedikasi, loyalitas, pengabdian, dan ketulusan dalam menjalankan tugas mulia
+Salam hormat dan solidaritas
+
+PENGURUS PGRI KABUPATEN JEPARA`;
+
+        const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(pesan)}`;
         window.open(whatsappUrl, "_blank");
       } else {
         console.error("Nomor HP tidak ditemukan atau tidak valid.");
@@ -634,6 +660,110 @@ const Page = () => {
   const handleExpand = (index) => {
     setExpandedIndex(expandedIndex === index ? null : index);
   };
+
+  const paginationControls = (
+    <div className="flex flex-wrap justify-end gap-2">
+    <button
+    onClick={() => handlePageClick(1)}
+    disabled={currentPage === 1}
+    className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
+    >
+    <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className="h-4 w-4 mr-1"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    >
+    <path
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    d="M11 19l-7-7 7-7m8 14l-7-7 7-7"
+    />
+    </svg>
+    First
+    </button>
+    <button
+    onClick={handlePreviousPage}
+    disabled={currentPage === 1}
+    className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
+    >
+    <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className="h-4 w-4 mr-1"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    >
+    <path
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    d="M15 19l-7-7 7-7"
+    />
+    </svg>
+    Prev
+    </button>
+    {getVisiblePages().map((page) => (
+    <button
+    key={page}
+    onClick={() => handlePageClick(page)}
+    className={`px-3 py-1 border rounded-md text-sm ${page === currentPage
+    ? "bg-teal-600 text-white border-teal-600"
+    : "bg-white hover:bg-gray-50"
+    }`}
+    >
+    {page}
+    </button>
+    ))}
+    {totalPages > 3 && currentPage < totalPages - 3 && (
+    <span className="px-2 py-1">...</span>
+    )}
+    <button
+    onClick={handleNextPage}
+    disabled={currentPage === totalPages}
+    className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
+    >
+    Next
+    <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className="h-4 w-4 ml-1"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    >
+    <path
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    d="M9 5l7 7-7 7"
+    />
+    </svg>
+    </button>
+    <button
+    onClick={() => handlePageClick(totalPages)}
+    disabled={currentPage === totalPages}
+    className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
+    >
+    Last
+    <svg
+    xmlns="http://www.w3.org/2000/svg"
+    className="h-4 w-4 ml-1"
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    >
+    <path
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    strokeWidth={2}
+    d="M13 5l7 7-7 7M5 5l7 7-7 7"
+    />
+    </svg>
+    </button>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -755,7 +885,7 @@ const Page = () => {
                     onChange={handleMonthChange}
                     className="p-2 border rounded-lg w-full bg-white shadow-sm"
                   >
-                    <option value="">Pilih Bulan</option>
+                    <option value="">Semua Bulan</option>
                     {bulanOptions.map((bulan) => (
                       <option key={bulan.id} value={bulan.angkaBulan}>
                         {bulan.namaBulan}
@@ -778,7 +908,7 @@ const Page = () => {
                     onChange={handleYearChange}
                     className="p-2 border rounded-lg w-full bg-white shadow-sm"
                   >
-                    <option value="">Pilih Tahun</option>
+                    <option value="">Semua Tahun</option>
                     {yearOptions.map((year) => (
                       <option key={year} value={year}>
                         {year}
@@ -800,7 +930,7 @@ const Page = () => {
                     onChange={handleStatusChange}
                     className="p-2 border rounded-lg w-full bg-white shadow-sm"
                   >
-                    {/* <option value="">Semua Status</option> */}
+                    <option value="">Semua Status</option>
                     <option value="Aktif">Aktif</option>
                     <option value="Segera">Segera</option>
                     <option value="Pensiun">Pensiun</option>
@@ -961,6 +1091,7 @@ const Page = () => {
                 </div>
               ) : (
                 <>
+                  <div className="p-3 border-b">{paginationControls}</div>
                   <div className="overflow-x-auto">
                     <table className="min-w-full">
                       <thead>
@@ -1098,7 +1229,7 @@ const Page = () => {
                                     type="button"
                                     className="bg-green-500 text-white p-2 rounded-lg hover:bg-green-600 transition-colors"
                                     onClick={() =>
-                                      handleWhatsApp(pensiun.nomorHp)
+                                      handleWhatsApp(pensiun)
                                     }
                                   >
                                     <FaWhatsapp className="h-5 w-5" />
@@ -1186,7 +1317,7 @@ const Page = () => {
                                         type="button"
                                         className="bg-green-500 text-white p-2 rounded-lg hover:bg-green-600 transition-colors"
                                         onClick={() =>
-                                          handleWhatsApp(pensiun.nomorHp)
+                                          handleWhatsApp(pensiun)
                                         }
                                       >
                                         <FaWhatsapp className="h-6 w-6" />
@@ -1201,114 +1332,7 @@ const Page = () => {
                       </tbody>
                     </table>
                   </div>
-
-                  {/* Pagination Controls */}
-                  <div className="p-4 border-t">
-                    <div className="flex flex-wrap justify-center gap-2">
-                      <button
-                        onClick={() => handlePageClick(1)}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-4 w-4 mr-1"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M11 19l-7-7 7-7m8 14l-7-7 7-7"
-                          />
-                        </svg>
-                        First
-                      </button>
-                      <button
-                        onClick={handlePreviousPage}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
-                      >
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-4 w-4 mr-1"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M15 19l-7-7 7-7"
-                          />
-                        </svg>
-                        Prev
-                      </button>
-
-                      {getVisiblePages().map((page) => (
-                        <button
-                          key={page}
-                          onClick={() => handlePageClick(page)}
-                          className={`px-3 py-1 border rounded-md text-sm ${page === currentPage
-                            ? "bg-teal-600 text-white border-teal-600"
-                            : "bg-white hover:bg-gray-50"
-                            }`}
-                        >
-                          {page}
-                        </button>
-                      ))}
-
-                      {totalPages > 3 && currentPage < totalPages - 3 && (
-                        <span className="px-2 py-1">...</span>
-                      )}
-
-                      <button
-                        onClick={handleNextPage}
-                        disabled={currentPage === totalPages}
-                        className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
-                      >
-                        Next
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-4 w-4 ml-1"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M9 5l7 7-7 7"
-                          />
-                        </svg>
-                      </button>
-                      <button
-                        onClick={() => handlePageClick(totalPages)}
-                        disabled={currentPage === totalPages}
-                        className="px-3 py-1 border rounded-md bg-white hover:bg-gray-50 disabled:opacity-50 text-sm flex items-center"
-                      >
-                        Last
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-4 w-4 ml-1"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M13 5l7 7-7 7M5 5l7 7-7 7"
-                          />
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
+                  <div className="p-3 border-t">{paginationControls}</div>
                 </>
               )}
             </div>

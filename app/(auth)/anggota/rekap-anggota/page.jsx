@@ -13,7 +13,13 @@ import Sidebar from "@/app/_components/Sidebar";
 import { useAuth } from "@/app/AuthContext";
 import GlobalApi, { BASE_URL } from "@/app/_utils/GlobalApi";
 
-import { FaPrint, FaFileExcel, FaRegClock } from "react-icons/fa";
+import {
+  FaPrint,
+  FaFileExcel,
+  FaRegClock,
+  FaCheckCircle,
+  FaExclamationTriangle,
+} from "react-icons/fa";
 
 // Components
 import NotificationPopup from "./components/NotificationPopup";
@@ -62,9 +68,91 @@ const matchesMemberSearch = (member, query) => {
   );
 };
 
+const normalizeLainLainLabel = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/^iuran\s+/, "");
+
+const matchesLainLainDetail = (detailName, posName) => {
+  const normalizedDetail = normalizeLainLainLabel(detailName);
+  const normalizedPos = normalizeLainLainLabel(posName);
+  if (!normalizedDetail || !normalizedPos) return false;
+  if (normalizedDetail === normalizedPos) return true;
+  if (normalizedDetail.includes("hut") && normalizedPos.includes("hut")) {
+    const detailDigits = (normalizedDetail.match(/\d/g) || []).join("");
+    const posDigits = (normalizedPos.match(/\d/g) || []).join("");
+    if (detailDigits && posDigits) return detailDigits === posDigits;
+    return !posDigits;
+  }
+  return false;
+};
+
+const toResetAmount = (value) => {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : 0;
+};
+
+const getLainLainDetailAmount = (member, posName) => {
+  const details = Array.isArray(member?.detailSumbangan)
+    ? member.detailSumbangan
+    : [];
+  return details
+    .filter((item) =>
+      matchesLainLainDetail(
+        String(
+          item?.namaSumbangan ||
+            item?.jenis ||
+            item?.namaIuran ||
+            item?.nama ||
+            "",
+        ),
+        posName,
+      ),
+    )
+    .reduce(
+      (total, item) =>
+        total +
+        toResetAmount(item?.jumlah ?? item?.defaultJumlah ?? 0),
+      0,
+    );
+};
+
+const getMemberResetAmount = (member, optionOrValue) => {
+  const option =
+    optionOrValue && typeof optionOrValue === "object" ? optionOrValue : null;
+  const value = option ? option.value : optionOrValue;
+  const valueText = String(value || "");
+
+  if (option?.kind === "lainLain" || valueText.startsWith("lainLain:")) {
+    const posName = option?.name || valueText.slice("lainLain:".length);
+    return getLainLainDetailAmount(member, posName);
+  }
+
+  if (valueText === "lain_lain") {
+    return toResetAmount(member?.sumbangan);
+  }
+
+  return toResetAmount(member?.[valueText]);
+};
+
+const RESET_FIELD_KEYS = [
+  "pgri",
+  "sanduka",
+  "daspen",
+  "derap",
+  "kalender",
+  "lain_lain",
+];
+
 const RESET_OPTIONS = [
+  { label: "PGRI", value: "pgri" },
+  { label: "SANDUKA", value: "sanduka" },
+  { label: "DASPEN", value: "daspen" },
   { label: "DERAP", value: "derap" },
   { label: "KALENDER", value: "kalender" },
+  { label: "LAIN-LAIN (SEMUA POS)", value: "lain_lain" },
 ];
 
 function RekapAnggota() {
@@ -100,7 +188,8 @@ function RekapAnggota() {
   const [resetPosLainLain, setResetPosLainLain] = useState([]);
   const [isLoadingResetPosLainLain, setIsLoadingResetPosLainLain] =
     useState(true);
-  const [isResetPrepared, setIsResetPrepared] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
+  const [resetReport, setResetReport] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
@@ -162,7 +251,7 @@ function RekapAnggota() {
         .filter((item) => item?.nama)
         .map((item) => ({
           label: item.nama,
-          value: `lainLain:${item.id ?? item.nama}`,
+          value: `lainLain:${item.nama}`,
           kind: "lainLain",
           name: item.nama,
           nominal:
@@ -299,6 +388,7 @@ function RekapAnggota() {
   }, []);
 
   const [filesDataMap, setFilesDataMap] = useState({});
+  const [filesKategoriMap, setFilesKategoriMap] = useState({});
   const [open, setOpen] = useState(false);
 
   const cabangRef = useRef(null);
@@ -332,6 +422,40 @@ function RekapAnggota() {
       ),
     [allMembersForReset, selectedMemberKeys],
   );
+  const selectedResetableDataCount = useMemo(
+    () =>
+      selectedMembersForReset.reduce(
+        (total, member) =>
+          total +
+          RESET_FIELD_KEYS.filter(
+            (field) => getMemberResetAmount(member, field) > 0,
+          ).length,
+        0,
+      ),
+    [selectedMembersForReset],
+  );
+  const selectedResetDataCount = useMemo(() => {
+    if (selectedResetTypes.length === 0) return 0;
+    const resetsAllLainLain = selectedResetTypes.includes("lain_lain");
+
+    return selectedMembersForReset.reduce((total, member) => {
+      const memberCount = selectedResetTypes.reduce((subtotal, type) => {
+        if (
+          resetsAllLainLain &&
+          typeof type === "string" &&
+          type.startsWith("lainLain:")
+        ) {
+          return subtotal;
+        }
+        const option = resetOptions.find((item) => item.value === type);
+        return (
+          subtotal +
+          (getMemberResetAmount(member, option || type) > 0 ? 1 : 0)
+        );
+      }, 0);
+      return total + memberCount;
+    }, 0);
+  }, [resetOptions, selectedMembersForReset, selectedResetTypes]);
 
   const stats = useMemo(() => {
     const initial = {
@@ -459,13 +583,16 @@ function RekapAnggota() {
 
         // 1. Ambil data file (Daspen prov) lebih awal agar bisa disinkronkan
         let fileMap = {};
+        let kategoriMap = {};
         try {
           const filesResponse = await GlobalApi.getAllFiles();
           if (Array.isArray(filesResponse)) {
             filesResponse.forEach((f) => {
               if (f.nip) fileMap[f.nip] = f.sumbangan;
+              if (f.nip && f.kategoriDaspen) kategoriMap[f.nip] = f.kategoriDaspen;
             });
             setFilesDataMap(fileMap);
+            setFilesKategoriMap(kategoriMap);
           }
         } catch (fileErr) {
           console.warn("Could not fetch secondary files data:", fileErr);
@@ -560,13 +687,108 @@ function RekapAnggota() {
 
   const openResetModal = () => {
     setSelectedResetTypes([]);
-    setIsResetPrepared(false);
+    setResetReport(null);
+    setIsResetting(false);
     setIsResetModalVisible(true);
   };
 
   const closeResetModal = () => {
+    if (isResetting) return;
     setIsResetModalVisible(false);
-    setIsResetPrepared(false);
+    setSelectedResetTypes([]);
+  };
+
+  const closeResetReport = () => {
+    setResetReport(null);
+    setIsResetModalVisible(false);
+    setSelectedResetTypes([]);
+  };
+
+  const handleResetKeuangan = async () => {
+    if (
+      isResetting ||
+      selectedMembersForReset.length === 0 ||
+      selectedResetTypes.length === 0 ||
+      selectedResetDataCount === 0
+    ) {
+      return;
+    }
+
+    const members = selectedMembersForReset.map((member) => ({
+      id: member.idByNominal,
+      npa: member.npaPgri,
+      nip: member.nip,
+      nama: member.namaAnggota,
+    }));
+
+    if (members.some((member) => !member.id)) {
+      setNotification({
+        type: "error",
+        message: "ID anggota tidak valid. Muat ulang data lalu coba lagi.",
+      });
+      return;
+    }
+
+    setIsResetting(true);
+    try {
+      const response = await GlobalApi.resetKeuanganAnggota({
+        members,
+        categories: selectedResetTypes,
+      });
+
+      setResetReport(response);
+      setIsResetModalVisible(false);
+      setSelectedResetTypes([]);
+
+      const succeededIds = new Set(
+        (response?.results || [])
+          .filter((result) => result?.success)
+          .map((result) => String(result.id)),
+      );
+      if (succeededIds.size > 0) {
+        setSelectedMemberKeys((currentKeys) =>
+          currentKeys.filter((key) => {
+            const member = selectedMembersForReset.find(
+              (item) => getMemberSelectionKey(item) === key,
+            );
+            if (!member) return true;
+            return !succeededIds.has(String(member.idByNominal));
+          }),
+        );
+      }
+
+      if (response?.allVerified) {
+        setNotification({
+          type: "success",
+          message: `Reset keuangan ${response.successCount} anggota berhasil diverifikasi.`,
+        });
+      } else if (response?.successCount > 0) {
+        setNotification({
+          type: "error",
+          message: `Reset selesai, namun verifikasi belum sepenuhnya sesuai (${response.failedCount ?? 0} gagal).`,
+        });
+      } else {
+        setNotification({
+          type: "error",
+          message:
+            response?.results?.[0]?.message ||
+            "Reset keuangan gagal diproses.",
+        });
+      }
+
+      await fetchInitialData(true);
+    } catch (error) {
+      console.error("Gagal reset keuangan:", error);
+      setNotification({
+        type: "error",
+        message:
+          error?.response?.data?.message ||
+          error?.message ||
+          "Gagal mereset keuangan anggota.",
+      });
+    } finally {
+      setIsResetting(false);
+    }
   };
 
   useEffect(() => {
@@ -734,6 +956,7 @@ function RekapAnggota() {
     setIsPopupVisible(false);
     setIdIuran(null);
     setNotifDaspen(null);
+    setProvDaspenValue(0);
     setNomorRekening("");
     setNominalBaruList({});
     setResetKeys([]);
@@ -743,12 +966,15 @@ function RekapAnggota() {
 
     try {
       const fileResponse = await GlobalApi.getFileByNip(member.nip);
-      if (fileResponse?.sumbangan) {
+      if (fileResponse?.verifikasi === true && fileResponse?.sumbangan) {
         const nominalProv = parseInt(fileResponse.sumbangan);
         setProvDaspenValue(nominalProv);
         // Jangan set daspenValue dulu di sini agar tetap tersembunyi jika database 0
       }
-      setNotifDaspen(fileResponse?.dataDaspen === true);
+      setNotifDaspen(
+        fileResponse?.verifikasi === true &&
+          fileResponse?.dataDaspen === true,
+      );
     } catch (error) {
       console.error("❌ Gagal mengambil file by NIP:", error);
     }
@@ -880,6 +1106,7 @@ function RekapAnggota() {
     setAddedCategories([]);
     setManualInputs({});
     setDaspenValue(0);
+    setProvDaspenValue(0);
     setNipValue("");
     setIdIuran(null);
     setStatusPegawai(null);
@@ -1374,12 +1601,17 @@ function RekapAnggota() {
                 <button
                   type="button"
                   onClick={openResetModal}
-                  disabled={selectedMembersForReset.length === 0}
+                  disabled={selectedResetableDataCount === 0}
+                  title={
+                    selectedResetableDataCount > 0
+                      ? `${selectedResetableDataCount} data keuangan dari ${selectedMembersForReset.length} anggota terpilih akan direset`
+                      : "Pilih anggota yang memiliki data keuangan untuk direset"
+                  }
                   className="flex-1 lg:flex-none px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors text-sm shadow-sm"
                 >
                   Reset
-                  {selectedMembersForReset.length > 0 &&
-                    ` (${selectedMembersForReset.length})`}
+                  {selectedResetableDataCount > 0 &&
+                    ` (${selectedResetableDataCount})`}
                 </button>
                 <button
                   onClick={exportToExcel}
@@ -1569,6 +1801,7 @@ function RekapAnggota() {
                             )}
                             onToggleSelection={handleToggleMemberSelection}
                             filesDataMap={filesDataMap}
+                            filesKategoriMap={filesKategoriMap}
                             formatTanggal={formatTanggal}
                             handleMemberClick={handleMemberClick}
                             handlePrintClick={handlePrint}
@@ -1690,12 +1923,27 @@ function RekapAnggota() {
                   <strong>{selectedMembersForReset.length} anggota</strong>{" "}
                   terpilih.
                 </p>
+                <p
+                  className={`mt-2 text-sm font-medium ${
+                    selectedResetDataCount > 0
+                      ? "text-teal-700"
+                      : "text-gray-500"
+                  }`}
+                  role="status"
+                >
+                  {selectedResetDataCount > 0
+                    ? `${selectedResetDataCount} data akan direset`
+                    : selectedResetTypes.length > 0
+                      ? "Tidak ada data yang perlu direset pada pilihan ini."
+                      : "Belum ada data yang dipilih untuk direset."}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={closeResetModal}
+                disabled={isResetting}
                 aria-label="Tutup popup reset"
-                className="rounded-md px-2 text-2xl leading-none text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+                className="rounded-md px-2 text-2xl leading-none text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 &times;
               </button>
@@ -1715,15 +1963,15 @@ function RekapAnggota() {
                     type="checkbox"
                     value={option.value}
                     checked={selectedResetTypes.includes(option.value)}
+                    disabled={isResetting}
                     onChange={() => {
                       setSelectedResetTypes((currentTypes) =>
                         currentTypes.includes(option.value)
                           ? currentTypes.filter((type) => type !== option.value)
                           : [...currentTypes, option.value],
                       );
-                      setIsResetPrepared(false);
                     }}
-                    className="h-4 w-4 accent-teal-600"
+                    className="h-4 w-4 accent-teal-600 disabled:cursor-not-allowed"
                   />
                   <span className="font-medium text-gray-800">
                     {option.label}
@@ -1761,34 +2009,15 @@ function RekapAnggota() {
                           (option) => option.value === type,
                         );
                         const label = option?.label || type;
-                        const detail =
-                          option?.kind === "lainLain"
-                            ? member.detailSumbangan?.find(
-                                (item) =>
-                                  String(
-                                    item.namaSumbangan ||
-                                      item.jenis ||
-                                      item.namaIuran ||
-                                      item.nama ||
-                                      "",
-                                  )
-                                    .trim()
-                                    .toLowerCase() ===
-                                  option.name.trim().toLowerCase(),
-                              )
-                            : null;
-                        const value =
-                          option?.kind === "lainLain"
-                            ? (detail?.jumlah ??
-                              detail?.defaultJumlah ??
-                              option.nominal ??
-                              0)
-                            : member[type] || 0;
+                        const value = getMemberResetAmount(
+                          member,
+                          option || type,
+                        );
 
                         return (
                           <span key={type}>
                             {label}: Rp.{" "}
-                            {parseInt(value).toLocaleString("id-ID")}
+                            {Number(value).toLocaleString("id-ID")}
                           </span>
                         );
                       })}
@@ -1803,42 +2032,191 @@ function RekapAnggota() {
               </div>
             )}
 
-            {isResetPrepared && (
-              <div
-                role="status"
-                className="mt-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800"
-              >
-                Pilihan reset{" "}
-                {selectedResetTypes
-                  .map(
-                    (type) =>
-                      resetOptions.find((option) => option.value === type)
-                        ?.label || type,
-                  )
-                  .join(", ")}{" "}
-                untuk {selectedMembersForReset.length} anggota sudah disiapkan.
-                Data belum berubah karena backend belum tersedia.
-              </div>
-            )}
-
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={closeResetModal}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50"
+                disabled={isResetting}
+                className="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isResetPrepared ? "Tutup" : "Batal"}
+                Batal
               </button>
-              {!isResetPrepared && (
-                <button
-                  type="button"
-                  disabled={selectedResetTypes.length === 0}
-                  onClick={() => setIsResetPrepared(true)}
-                  className="rounded-lg bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+              <button
+                type="button"
+                disabled={
+                  selectedResetDataCount === 0 ||
+                  selectedMembersForReset.length === 0 ||
+                  isResetting
+                }
+                onClick={handleResetKeuangan}
+                className="rounded-lg bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+              >
+                {isResetting
+                  ? "Memproses Reset..."
+                  : selectedResetDataCount > 0
+                    ? `Reset Sekarang (${selectedResetDataCount})`
+                    : "Reset Sekarang"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {resetReport && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4"
+          onClick={closeResetReport}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reset-verification-title"
+            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-6 shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mb-5 flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                {resetReport.allVerified ? (
+                  <FaCheckCircle className="mt-1 text-2xl text-green-600" />
+                ) : (
+                  <FaExclamationTriangle className="mt-1 text-2xl text-amber-500" />
+                )}
+                <div>
+                  <h2
+                    id="reset-verification-title"
+                    className="text-xl font-semibold text-gray-900"
+                  >
+                    Verifikasi Reset Keuangan
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-600">
+                    {resetReport.allVerified
+                      ? "Semua perubahan tersimpan dan terverifikasi di database."
+                      : "Periksa kembali hasil reset berikut sebelum melanjutkan."}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeResetReport}
+                aria-label="Tutup hasil verifikasi reset"
+                className="rounded-md px-2 text-2xl leading-none text-gray-500 hover:bg-gray-100 hover:text-gray-800"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="rounded-lg bg-gray-50 p-3 text-center">
+                <div className="text-xs text-gray-500">Total Anggota</div>
+                <div className="text-lg font-semibold text-gray-800">
+                  {resetReport.totalMembers ?? resetReport.results?.length ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-gray-50 p-3 text-center">
+                <div className="text-xs text-gray-500">Berhasil</div>
+                <div className="text-lg font-semibold text-green-700">
+                  {resetReport.successCount ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-gray-50 p-3 text-center">
+                <div className="text-xs text-gray-500">Terverifikasi</div>
+                <div className="text-lg font-semibold text-teal-700">
+                  {resetReport.verifiedCount ?? 0}
+                </div>
+              </div>
+              <div className="rounded-lg bg-gray-50 p-3 text-center">
+                <div className="text-xs text-gray-500">Gagal</div>
+                <div className="text-lg font-semibold text-red-700">
+                  {resetReport.failedCount ?? 0}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              {(resetReport.results || []).map((result, index) => (
+                <div
+                  key={`${result.id ?? result.npa ?? "member"}-${index}`}
+                  className={`rounded-lg border p-4 ${
+                    result.verified
+                      ? "border-green-200 bg-green-50"
+                      : "border-red-200 bg-red-50"
+                  }`}
                 >
-                  Siapkan Reset
-                </button>
-              )}
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-gray-900">
+                        {result.nama || "Tanpa nama"}
+                      </p>
+                      <p className="text-xs text-gray-600">
+                        NPA: {result.npa || "-"} &bull; NIP:{" "}
+                        {result.nip || "-"}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                        result.verified
+                          ? "bg-green-100 text-green-700"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {result.verified
+                        ? "Terverifikasi"
+                        : "Belum Terverifikasi"}
+                    </span>
+                  </div>
+
+                  <p
+                    className={`mt-2 text-sm ${
+                      result.verified ? "text-green-800" : "text-red-800"
+                    }`}
+                  >
+                    {result.message || "-"}
+                  </p>
+
+                  {result.before && result.after && (
+                    <p className="mt-2 text-xs text-gray-600">
+                      Total: Rp.{" "}
+                      {Number(result.before.total || 0).toLocaleString("id-ID")}{" "}
+                      &rarr; Rp.{" "}
+                      {Number(result.after.total || 0).toLocaleString("id-ID")}
+                    </p>
+                  )}
+
+                  {Array.isArray(result.changes) &&
+                    result.changes.length > 0 && (
+                      <ul className="mt-2 space-y-1 text-sm text-gray-700">
+                        {result.changes.map((change, changeIndex) => (
+                          <li
+                            key={`${change.category || "change"}-${changeIndex}`}
+                            className="flex flex-wrap justify-between gap-2 rounded bg-white/70 px-2 py-1"
+                          >
+                            <span>{change.label || change.category}</span>
+                            <span className="font-medium">
+                              Rp.{" "}
+                              {Number(change.before || 0).toLocaleString(
+                                "id-ID",
+                              )}{" "}
+                              &rarr; Rp.{" "}
+                              {Number(change.after || 0).toLocaleString(
+                                "id-ID",
+                              )}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex justify-end">
+              <button
+                type="button"
+                onClick={closeResetReport}
+                className="rounded-lg bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700"
+              >
+                Tutup
+              </button>
             </div>
           </section>
         </div>

@@ -15,6 +15,27 @@ import { useMute } from "../MuteContext";
 import PencarianAnggota from "../_components/PencarianAnggota";
 import RunningText from "./RunningText";
 
+// Foto register_admin tersimpan single-base64, register_user double-base64.
+const normalizeFotoBase64 = (foto) => {
+  if (!foto) return null;
+  const s = String(foto).trim();
+  if (s.startsWith("data:")) {
+    const i = s.indexOf("base64,");
+    return i >= 0 ? s.slice(i + 7) : null;
+  }
+  try {
+    const dec = atob(s);
+    if (
+      dec.startsWith("/9j/") ||
+      dec.startsWith("iVBOR") ||
+      dec.startsWith("R0lGOD")
+    ) {
+      return dec;
+    }
+  } catch (e) {}
+  return s;
+};
+
 const HeaderHome = ({ showBack = true }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [notificationCount, setNotificationCount] = useState(0);
@@ -69,17 +90,7 @@ const HeaderHome = ({ showBack = true }) => {
 
       setUserData(response);
 
-      if (response?.foto) {
-        try {
-          const decodedString = atob(response.foto);
-          setFotoBase64(decodedString);
-        } catch (error) {
-          console.error("Error decoding Base64:", error);
-          setFotoBase64(null);
-        }
-      } else {
-        setFotoBase64(null);
-      }
+      setFotoBase64(normalizeFotoBase64(response?.foto));
 
       setLoading(false);
     } catch (error) {
@@ -300,8 +311,10 @@ const HeaderHome = ({ showBack = true }) => {
                 >
                   {/* Nama dan Cabang */}
                   <div className="text-right leading-tight">
-                    <p className="text-xs sm:text-sm font-bold text-white">
-                      {sessionStorage.getItem("nama") || "Nama Pengguna"}
+                    <p className="text-xs sm:text-sm font-extrabold tracking-tight text-white">
+                      <span className="text-teal-300">
+                        {userData?.namaLengkap || userData?.nama || sessionStorage.getItem("nama") || "Nama Pengguna"}
+                      </span>
                     </p>
                     <p className="text-[11px] text-teal-200 font-medium">
                       {sessionStorage.getItem("cabang") || "Cabang Belum Terdaftar"}
@@ -329,7 +342,7 @@ const HeaderHome = ({ showBack = true }) => {
                     <div className="absolute right-0 top-full mt-2 w-52 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-1.5 animate-in fade-in zoom-in-95 text-slate-800">
                       <div className="px-3 py-2 border-b border-slate-100 mb-1">
                         <p className="text-xs font-bold text-slate-900 truncate">
-                          {sessionStorage.getItem("nama") || "Pengguna"}
+                          {userData?.namaLengkap || userData?.nama || sessionStorage.getItem("nama") || "Pengguna"}
                         </p>
                         <p className="text-[11px] text-slate-500 truncate">
                           {sessionStorage.getItem("cabang") || "PGRI Jepara"}

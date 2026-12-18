@@ -207,8 +207,23 @@ function SignIn() {
         </div>
         <h2 className="font-bold text-2xl text-slate-800 tracking-tight">Masuk ke Akun</h2>
         <h4 className="text-slate-500 mt-1.5 text-center text-xs sm:text-sm">
-          Masukkan Email/NPA dan Password Anda untuk Masuk
+          Masukkan Email/NPA dan Password/Tanggal Lahir Anda untuk Masuk
         </h4>
+
+        <div className="w-full mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs text-slate-700">
+          <p className="font-semibold text-teal-800 mb-1">Informasi Login</p>
+          <ul className="list-disc pl-4 space-y-0.5">
+            <li>
+              <span className="font-semibold">Admin:</span> gunakan Email dan
+              Password.
+            </li>
+            <li>
+              <span className="font-semibold">Anggota:</span> gunakan NPA dan
+              Password, atau NPA dan Tanggal Lahir dengan format DDMMYYYY
+              (contoh: 01011982).
+            </li>
+          </ul>
+        </div>
 
         <div className="w-full mt-6">
           {error && <p className="text-rose-500 mb-4 text-xs font-medium text-center bg-rose-50 border border-rose-200 py-2 px-3 rounded-xl">{error}</p>}
@@ -233,7 +248,7 @@ function SignIn() {
               </Label>
               <Input
                 id="password"
-                placeholder={isNumericInput ? "01011990" : "********"}
+                placeholder={isNumericInput ? "01011982" : "********"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 type={

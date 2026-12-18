@@ -16,19 +16,19 @@ const AIInsight = ({ insights, loading }) => {
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="bg-white rounded-3xl p-6 shadow-xl border border-emerald-100 mb-8"
+      className="bg-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xl border border-emerald-100 mb-6 md:mb-8"
     >
-      <div className="flex items-center space-x-4 mb-6">
-        <div className="p-4 bg-emerald-500 rounded-2xl shadow-lg shadow-emerald-200">
-          <FaRobot className="text-white text-3xl animate-bounce" />
+      <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
+        <div className="p-3 sm:p-4 bg-emerald-600 rounded-2xl shadow-lg shadow-emerald-200 shrink-0">
+          <FaRobot className="text-white text-2xl sm:text-3xl animate-bounce" />
         </div>
-        <div>
-          <h2 className="text-xl font-bold text-gray-800">Sanduka AI Analyst</h2>
-          <p className="text-emerald-600 text-sm font-medium">Asisten keuangan cerdas Anda</p>
+        <div className="min-w-0">
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900">Sanduka AI Analyst</h2>
+          <p className="text-emerald-700 text-xs sm:text-sm font-medium">Asisten keuangan cerdas Anda</p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
         {loading ? 
           Array(3).fill(0).map((_, i) => (
             <div key={i} className="h-24 bg-gray-100 animate-pulse rounded-2xl" />
@@ -40,10 +40,10 @@ const AIInsight = ({ insights, loading }) => {
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: 0.2 + index * 0.1 }}
-              className="flex items-start space-x-3 p-4 rounded-2xl bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 transition-colors cursor-default"
+              className="flex items-start space-x-3 p-3 sm:p-4 rounded-2xl bg-emerald-50 border border-emerald-100 hover:bg-emerald-100 transition-colors cursor-default"
             >
-              <FaLightbulb className="text-emerald-500 mt-1 flex-shrink-0" />
-              <p className="text-sm text-gray-700 leading-relaxed">
+              <FaLightbulb className="text-emerald-600 mt-1 flex-shrink-0" />
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
                 {insight}
               </p>
             </motion.div>
@@ -51,12 +51,12 @@ const AIInsight = ({ insights, loading }) => {
         }
       </div>
 
-      <div className="mt-6 flex items-center justify-between p-4 bg-gray-50 rounded-2xl">
-        <div className="flex items-center space-x-2 text-xs text-gray-500">
-          <FaInfoCircle />
+      <div className="mt-4 sm:mt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 sm:p-4 bg-gray-50 rounded-2xl">
+        <div className="flex items-start sm:items-center gap-2 text-xs sm:text-sm text-slate-600">
+          <FaInfoCircle className="mt-0.5 sm:mt-0 flex-shrink-0" />
           <span>Insight dihasilkan secara otomatis berdasarkan data terbaru.</span>
         </div>
-        <button className="text-sm font-bold text-emerald-600 hover:text-emerald-700 transition-colors">
+        <button className="text-xs sm:text-sm font-bold text-emerald-700 hover:text-emerald-800 transition-colors self-start sm:self-auto whitespace-nowrap">
           Tanya Lebih Lanjut →
         </button>
       </div>

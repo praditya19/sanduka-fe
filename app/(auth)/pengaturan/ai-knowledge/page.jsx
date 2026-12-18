@@ -123,10 +123,23 @@ export default function AiKnowledgePage() {
 
   const handleSaveModal = async (e) => {
     e.preventDefault();
-    if (!formData.topik.trim() || !formData.konten.trim()) {
+    const topik = (formData.topik || "").trim();
+    const konten = (formData.konten || "").trim();
+    if (!topik || !konten) {
       toast.error("Topik dan Konten wajib diisi.");
       return;
     }
+    if (topik.length > 255) {
+      toast.error("Topik maksimal 255 karakter.");
+      return;
+    }
+
+    const payload = {
+      topik,
+      kataKunci: (formData.kataKunci || "").trim(),
+      konten,
+      isActive: formData.isActive !== false,
+    };
 
     setSubmitting(true);
     try {
@@ -134,17 +147,21 @@ export default function AiKnowledgePage() {
       if (token) headers["Authorization"] = `Bearer ${token}`;
 
       if (editingItem) {
-        await axios.put(`${apiBaseUrl}/api/v1/ai/knowledge/${editingItem.id}`, formData, { headers });
+        await axios.put(`${apiBaseUrl}/api/v1/ai/knowledge/${editingItem.id}`, payload, { headers });
         toast.success("Pengetahuan AI berhasil diperbarui!");
       } else {
-        await axios.post(`${apiBaseUrl}/api/v1/ai/knowledge`, formData, { headers });
+        await axios.post(`${apiBaseUrl}/api/v1/ai/knowledge`, payload, { headers });
         toast.success("Pengetahuan AI baru berhasil ditambahkan!");
       }
       setIsModalOpen(false);
       fetchKnowledge();
     } catch (err) {
       console.error("Gagal menyimpan knowledge:", err);
-      toast.error("Terjadi kesalahan saat menyimpan.");
+      const serverMsg =
+        typeof err?.response?.data === "string"
+          ? err.response.data
+          : err?.response?.data?.message || err?.response?.data?.error;
+      toast.error(serverMsg || "Terjadi kesalahan saat menyimpan.");
     } finally {
       setSubmitting(false);
     }
@@ -490,6 +507,7 @@ export default function AiKnowledgePage() {
                   value={formData.topik}
                   onChange={(e) => setFormData({ ...formData, topik: e.target.value })}
                   placeholder="Misal: Jam Pelayanan Sekretariat / Syarat Klaim Duka"
+                  maxLength={255}
                   required
                   className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-2.5 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                 />

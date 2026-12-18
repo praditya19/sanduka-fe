@@ -737,10 +737,10 @@ const KasSanduka = () => {
       <div className="flex items-center gap-3">
         <BackButton />
         <div>
-          <h1 className="text-2xl font-bold text-slate-800 tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">
             Kas Sanduka
           </h1>
-          <p className="text-slate-400 text-sm font-medium italic">
+          <p className="text-slate-600 text-sm md:text-base font-medium">
             Kelola penerimaan dan pengeluaran kas sanduka
           </p>
         </div>
@@ -752,7 +752,7 @@ const KasSanduka = () => {
           {
             label: `Saldo Awal ${months.find((m) => m.value === monthFilter)?.label}`,
             value: summary.saldoAwal,
-            color: "text-slate-600",
+            color: "text-slate-800",
             icon: <FaWallet />,
             bg: "bg-slate-50",
           },
@@ -780,17 +780,17 @@ const KasSanduka = () => {
         ].map((item, i) => (
           <div
             key={i}
-            className={`p-4 rounded-[24px] border border-slate-100 shadow-sm ${item.bg} transition-all hover:shadow-md`}
+            className={`p-4 rounded-[24px] border border-slate-200 shadow-sm ${item.bg} transition-all hover:shadow-md`}
           >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider">
                 {item.label}
               </span>
-              <span className={`text-xs ${item.color} opacity-40`}>
+              <span className={`text-sm ${item.color}`}>
                 {item.icon}
               </span>
             </div>
-            <p className={`text-lg font-bold ${item.color} tracking-tight`}>
+            <p className={`text-lg sm:text-2xl font-bold ${item.color} tracking-tight whitespace-nowrap`}>
               {loading ? "..." : formatCurrency(item.value)}
             </p>
           </div>
@@ -804,7 +804,7 @@ const KasSanduka = () => {
             <select
               value={monthFilter}
               onChange={(e) => setMonthFilter(e.target.value)}
-              className="bg-transparent text-[10px] font-bold px-3 py-1.5 outline-none text-slate-600 appearance-none cursor-pointer hover:text-emerald-600 transition-all"
+              className="bg-transparent text-xs sm:text-sm font-bold px-3 py-1.5 outline-none text-slate-800 appearance-none cursor-pointer hover:text-emerald-700 transition-all"
             >
               {months.map((m) => (
                 <option key={m.value} value={m.value}>
@@ -816,7 +816,7 @@ const KasSanduka = () => {
             <select
               value={yearFilter}
               onChange={(e) => setYearFilter(Number(e.target.value))}
-              className="bg-transparent text-[10px] font-bold px-3 py-1.5 outline-none text-slate-600 appearance-none cursor-pointer hover:text-emerald-600 transition-all"
+              className="bg-transparent text-xs sm:text-sm font-bold px-3 py-1.5 outline-none text-slate-800 appearance-none cursor-pointer hover:text-emerald-700 transition-all"
             >
               {Array.from(
                 { length: new Date().getFullYear() + 2 - 2020 + 1 },
@@ -829,22 +829,22 @@ const KasSanduka = () => {
             </select>
           </div>
           <div className="relative flex-1 lg:flex-none">
-            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-300 text-[10px]" />
+            <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm" />
             <input
               type="text"
               placeholder="Cari transaksi..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 pr-4 py-2 bg-slate-50 border border-slate-100 rounded-xl outline-none text-[11px] font-bold w-full lg:w-48 focus:ring-4 focus:ring-emerald-500/5 focus:bg-white transition-all shadow-inner placeholder:text-slate-300"
+              className="pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none text-sm font-semibold text-slate-800 w-full lg:w-56 focus:ring-4 focus:ring-emerald-500/10 focus:bg-white transition-all shadow-inner placeholder:text-slate-500"
             />
           </div>
         </div>
         <div className="flex items-center gap-2 w-full lg:w-auto">
           <button
             onClick={() => setShowModalPos(true)}
-            className="flex-1 lg:flex-none flex items-center justify-center space-x-2 px-4 py-2 bg-white border border-slate-200 text-slate-500 rounded-xl text-[10px] font-bold hover:border-slate-800 hover:text-slate-800 transition-all shadow-sm"
+            className="flex-1 lg:flex-none flex items-center justify-center space-x-2 px-4 py-2 bg-white border border-slate-300 text-slate-700 rounded-xl text-xs sm:text-sm font-bold hover:border-slate-800 hover:text-slate-900 transition-all shadow-sm"
           >
-            <FaCog className="text-[10px]" />{" "}
+            <FaCog className="text-sm" />{" "}
             <span className="uppercase tracking-widest">Konfigurasi Pos</span>
           </button>
         </div>
@@ -854,32 +854,32 @@ const KasSanduka = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 print:hidden">
         <button
           onClick={() => setShowModalIn(true)}
-          className="flex items-center space-x-4 p-4 bg-emerald-500 text-white rounded-[24px] shadow-lg shadow-emerald-100 hover:bg-emerald-600 transition-all active:scale-[0.98] group"
+          className="flex items-center space-x-4 p-4 bg-emerald-600 text-white rounded-[24px] shadow-lg shadow-emerald-100 hover:bg-emerald-700 transition-all active:scale-[0.98] group"
         >
-          <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-lg backdrop-blur-md group-hover:rotate-12 transition-all">
+          <div className="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center text-lg backdrop-blur-md group-hover:rotate-12 transition-all">
             <FaPlus />
           </div>
           <div className="text-left">
-            <h4 className="text-[12px] font-bold uppercase tracking-tight leading-none mb-1">
+            <h4 className="text-base sm:text-lg font-bold uppercase tracking-tight leading-none mb-1.5">
               Pemasukan Kas
             </h4>
-            <p className="text-[9px] text-emerald-100 font-bold tracking-widest uppercase opacity-80">
+            <p className="text-xs sm:text-sm text-white font-medium tracking-wide">
               Catat Penerimaan Dana
             </p>
           </div>
         </button>
         <button
           onClick={() => setShowModalOut(true)}
-          className="flex items-center space-x-4 p-4 bg-rose-500 text-white rounded-[24px] shadow-lg shadow-rose-100 hover:bg-rose-600 transition-all active:scale-[0.98] group"
+          className="flex items-center space-x-4 p-4 bg-rose-600 text-white rounded-[24px] shadow-lg shadow-rose-100 hover:bg-rose-700 transition-all active:scale-[0.98] group"
         >
-          <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center text-lg backdrop-blur-md group-hover:-rotate-12 transition-all">
+          <div className="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center text-lg backdrop-blur-md group-hover:-rotate-12 transition-all">
             <FaMinus />
           </div>
           <div className="text-left">
-            <h4 className="text-[12px] font-bold uppercase tracking-tight leading-none mb-1">
+            <h4 className="text-base sm:text-lg font-bold uppercase tracking-tight leading-none mb-1.5">
               Pengeluaran Kas
             </h4>
-            <p className="text-[9px] text-rose-100 font-bold tracking-widest uppercase opacity-80">
+            <p className="text-xs sm:text-sm text-white font-medium tracking-wide">
               Catat Biaya Operasional
             </p>
           </div>
@@ -893,9 +893,9 @@ const KasSanduka = () => {
             <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-100 no-print">
               <FaFileExport className="text-xs" />
             </div>
-            <h3 className="text-[12px] font-bold text-slate-800 uppercase tracking-tight">
+            <h3 className="text-base md:text-lg font-bold text-slate-900 uppercase tracking-tight">
               Jurnal Transaksi{" "}
-              <span className="text-emerald-500 ml-1">
+              <span className="text-emerald-700 ml-1">
                 {months.find((m) => m.value === monthFilter)?.label}{" "}
                 {yearFilter}
               </span>
@@ -904,18 +904,18 @@ const KasSanduka = () => {
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <button
               onClick={exportToExcel}
-              className="flex items-center space-x-2 px-3 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-lg text-[9px] font-bold hover:border-emerald-500 hover:text-emerald-500 transition-all shadow-sm uppercase tracking-wider"
+              className="flex items-center space-x-2 px-3 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs sm:text-sm font-bold hover:border-emerald-600 hover:text-emerald-700 transition-all shadow-sm uppercase tracking-wide"
             >
               <FaFileExcel /> <span>Excel</span>
             </button>
             <button
               onClick={printLedger}
-              className="flex items-center space-x-2 px-3 py-1.5 bg-slate-900 text-white rounded-lg text-[9px] font-bold hover:bg-black transition-all shadow-lg shadow-slate-200 uppercase tracking-wider"
+              className="flex items-center space-x-2 px-3 py-2 bg-slate-900 text-white rounded-lg text-xs sm:text-sm font-bold hover:bg-black transition-all shadow-lg shadow-slate-200 uppercase tracking-wide"
             >
               <FaPrint /> <span>Cetak</span>
             </button>
-            <div className="hidden sm:block w-[1px] h-3 bg-slate-200 mx-1"></div>
-            <span className="text-[9px] font-bold px-3 py-1.5 bg-white border border-slate-100 rounded-lg text-slate-400 uppercase tracking-widest">
+            <div className="hidden sm:block w-[1px] h-4 bg-slate-300 mx-1"></div>
+            <span className="text-xs sm:text-sm font-semibold px-3 py-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 uppercase tracking-wide">
               {filteredTransactions.length} Entries
             </span>
           </div>
@@ -923,7 +923,7 @@ const KasSanduka = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-white text-[9px] uppercase font-bold text-slate-400 tracking-[0.15em] border-b border-slate-50">
+              <tr className="bg-slate-100 text-xs uppercase font-bold text-slate-700 tracking-wider border-b border-slate-200">
                 <th className="px-4 py-4 text-center w-24">Tgl Transaksi</th>
                 <th className="px-4 py-4">Nomor Bukti / Keterangan</th>
                 <th className="px-4 py-4 text-right">Debet</th>
@@ -934,7 +934,7 @@ const KasSanduka = () => {
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-50">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 Array(10)
                   .fill(0)
@@ -951,50 +951,50 @@ const KasSanduka = () => {
                     key={t.id || i}
                     className={`hover:bg-slate-50/80 transition-all group ${t.isVirtual ? "bg-amber-50/20" : ""}`}
                   >
-                    <td className="px-4 py-3 text-[10px] font-bold text-slate-400 text-center">
+                    <td className="px-4 py-3 text-xs sm:text-sm font-semibold text-slate-600 text-center whitespace-nowrap">
                       {t.formattedDate}
                     </td>
                     <td className="px-4 py-3">
                       <div
-                        className={`text-[11px] font-bold ${t.isVirtual ? "text-amber-600" : "text-slate-800"} leading-none mb-1`}
+                        className={`text-sm font-bold ${t.isVirtual ? "text-amber-700" : "text-slate-900"} leading-snug mb-1`}
                       >
                         {t.nomorBukti || "-"}
                       </div>
-                      <div className="text-[9px] text-slate-400 font-medium italic">
+                      <div className="text-xs sm:text-sm text-slate-600 font-medium leading-snug">
                         {t.keterangan}{" "}
                         {/* {t.cabang  || "-"} */}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-right text-[11px] font-bold text-emerald-600">
+                    <td className="px-4 py-3 text-right text-sm font-bold text-emerald-700 whitespace-nowrap">
                       {t.debet > 0 ? formatCurrency(t.debet) : "Rp 0"}
                     </td>
-                    <td className="px-4 py-3 text-right text-[11px] font-bold text-rose-500">
+                    <td className="px-4 py-3 text-right text-sm font-bold text-rose-700 whitespace-nowrap">
                       {t.kredit > 0 ? formatCurrency(t.kredit) : "Rp 0"}
                     </td>
-                    <td className="px-4 py-3 text-right text-[11px] font-bold text-slate-900 bg-slate-50/40">
+                    <td className="px-4 py-3 text-right text-sm font-bold text-slate-900 bg-slate-50/60 whitespace-nowrap">
                       {formatCurrency(t.runningBalance)}
                     </td>
                     <td className="px-4 py-3 text-center print:hidden">
                       {!t.isVirtual ? (
-                        <div className="flex items-center justify-center space-x-1 opacity-0 group-hover:opacity-100 transition-all">
+                        <div className="flex items-center justify-center space-x-1">
                           <button
                             onClick={() => {
                               console.log("KLIK EDIT:", t.id, t.jenis);
                               handleEditClick(t.id, t.jenis);
                             }}
-                            className="w-7 h-7 flex items-center justify-center text-indigo-500 hover:bg-indigo-50 rounded-lg transition-all"
+                            className="w-8 h-8 flex items-center justify-center text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
                           >
-                            <FaEdit size={10} />
+                            <FaEdit size={13} />
                           </button>
                           <button
                             onClick={() => handleDeleteRow(t.id, t.jenis)}
-                            className="w-7 h-7 flex items-center justify-center text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+                            className="w-8 h-8 flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
                           >
-                            <FaTrash size={10} />
+                            <FaTrash size={13} />
                           </button>
                         </div>
                       ) : (
-                        <span className="text-[8px] font-bold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded uppercase tracking-tighter shadow-sm">
+                        <span className="text-xs font-bold bg-amber-100 text-amber-800 px-2 py-1 rounded uppercase tracking-wide shadow-sm">
                           System
                         </span>
                       )}
@@ -1007,10 +1007,10 @@ const KasSanduka = () => {
                     colSpan="7"
                     className="px-6 py-24 text-center bg-slate-50/10"
                   >
-                    <div className="w-16 h-16 bg-white rounded-2xl border border-slate-100 flex items-center justify-center mx-auto mb-4 shadow-xl shadow-slate-200/50">
-                      <FaInfoCircle className="text-slate-200 text-3xl" />
+                    <div className="w-16 h-16 bg-white rounded-2xl border border-slate-200 flex items-center justify-center mx-auto mb-4 shadow-xl shadow-slate-200/50">
+                      <FaInfoCircle className="text-slate-400 text-3xl" />
                     </div>
-                    <p className="text-slate-400 text-[11px] font-bold uppercase tracking-widest">
+                    <p className="text-slate-600 text-sm font-semibold uppercase tracking-wider">
                       Transaksi Tidak Ditemukan
                     </p>
                   </td>
@@ -1020,20 +1020,20 @@ const KasSanduka = () => {
             {/* Table Footer - Compact Total */}
             {!loading && filteredTransactions.length > 0 && (
               <tfoot className="bg-slate-900 text-white">
-                <tr className="font-bold text-[10px] sm:text-xs">
+                <tr className="font-bold text-xs sm:text-sm">
                   <td
                     colSpan="3"
-                    className="px-4 py-4 uppercase tracking-[0.1em] text-slate-400"
+                    className="px-4 py-4 uppercase tracking-wider text-slate-100"
                   >
                     Ringkasan Periode
                   </td>
-                  <td className="px-4 py-4 text-right text-emerald-400 border-l border-white/5">
+                  <td className="px-4 py-4 text-right text-emerald-300 border-l border-white/10 whitespace-nowrap">
                     {formatCurrency(summary.masuk)}
                   </td>
-                  <td className="px-4 py-4 text-right text-rose-400 border-l border-white/5">
+                  <td className="px-4 py-4 text-right text-rose-300 border-l border-white/10 whitespace-nowrap">
                     {formatCurrency(summary.keluar)}
                   </td>
-                  <td className="px-4 py-4 text-right bg-emerald-600 text-white border-l border-white/5">
+                  <td className="px-4 py-4 text-right bg-emerald-700 text-white border-l border-white/10 whitespace-nowrap">
                     {formatCurrency(summary.saldoAkhir)}
                   </td>
                   <td className="print:hidden px-4 py-4"></td>
@@ -1071,7 +1071,7 @@ const KasSanduka = () => {
                     <h3 className="text-lg sm:text-xl font-bold uppercase tracking-tight">
                       Input Pemasukan
                     </h3>
-                    <p className="text-emerald-100 text-[10px] sm:text-xs font-bold">
+                    <p className="text-white text-xs sm:text-sm font-medium">
                       Catat penerimaan dana kas baru
                     </p>
                   </div>
@@ -1096,10 +1096,10 @@ const KasSanduka = () => {
                       <FaCheckDouble />
                     </div>
                     <div>
-                      <h4 className="text-xs font-bold text-blue-800 uppercase tracking-tight">
+                      <h4 className="text-sm sm:text-base font-bold text-blue-900 uppercase tracking-tight">
                         Generate Sesuai Target
                       </h4>
-                      <p className="text-[10px] text-blue-600 font-bold opacity-75">
+                      <p className="text-xs sm:text-sm text-blue-800 font-medium">
                         Otomatis buat setoran semua cabang
                       </p>
                     </div>
@@ -1107,7 +1107,7 @@ const KasSanduka = () => {
                   <button
                     type="button"
                     onClick={handleSesuaiTarget}
-                    className="px-6 py-2.5 bg-blue-600 text-white rounded-xl text-[10px] font-bold hover:bg-blue-700 transition-all shadow-md shadow-blue-100 uppercase tracking-widest"
+                    className="px-6 py-2.5 bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-bold hover:bg-blue-800 transition-all shadow-md shadow-blue-100 uppercase tracking-wide"
                   >
                     Eksekusi
                   </button>
@@ -1115,7 +1115,7 @@ const KasSanduka = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Tanggal Transaksi
                     </label>
                     <div className="relative">
@@ -1130,12 +1130,12 @@ const KasSanduka = () => {
                             tanggalTransaksi: e.target.value,
                           })
                         }
-                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-bold text-slate-700 transition-all"
+                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Jenis Penerimaan
                     </label>
                     <div className="relative">
@@ -1149,7 +1149,7 @@ const KasSanduka = () => {
                             jenisPenerimaan: e.target.value,
                           })
                         }
-                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-bold text-slate-700 appearance-none transition-all"
+                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-semibold text-sm sm:text-base text-slate-800 appearance-none transition-all"
                       >
                         <option value="Transfer">Transfer</option>
                         <option value="Tunai">Tunai</option>
@@ -1160,7 +1160,7 @@ const KasSanduka = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Pos Penerimaan
                     </label>
                     <div className="relative">
@@ -1174,7 +1174,7 @@ const KasSanduka = () => {
                             posPenerimaan: e.target.value,
                           })
                         }
-                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-bold text-slate-700 appearance-none transition-all"
+                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-semibold text-sm sm:text-base text-slate-800 appearance-none transition-all"
                       >
                         <option value="">Pilih Pos</option>
                         {posPenerimaanList.map((p) => (
@@ -1186,7 +1186,7 @@ const KasSanduka = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Cabang
                     </label>
                     <div className="relative">
@@ -1197,7 +1197,7 @@ const KasSanduka = () => {
                         onChange={(e) =>
                           setFormIn({ ...formIn, cabang: e.target.value })
                         }
-                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-bold text-slate-700 appearance-none transition-all"
+                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-semibold text-sm sm:text-base text-slate-800 appearance-none transition-all"
                       >
                         <option value="">Pilih Cabang</option>
                         {cabangList.map((c) => (
@@ -1212,7 +1212,7 @@ const KasSanduka = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Setoran Untuk Bulan
                     </label>
                     <select
@@ -1221,7 +1221,7 @@ const KasSanduka = () => {
                       onChange={(e) =>
                         setFormIn({ ...formIn, setoranBulan: e.target.value })
                       }
-                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-bold text-slate-700 transition-all"
+                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                     >
                       {months.map((m) => (
                         <option key={m.value} value={m.label}>
@@ -1231,7 +1231,7 @@ const KasSanduka = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Setoran Untuk Tahun
                     </label>
                     <select
@@ -1243,7 +1243,7 @@ const KasSanduka = () => {
                           setoranTahun: Number(e.target.value),
                         })
                       }
-                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-bold text-slate-700 transition-all"
+                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                     >
                       {Array.from(
                         { length: new Date().getFullYear() + 2 - 2020 + 1 },
@@ -1258,11 +1258,11 @@ const KasSanduka = () => {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                  <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                     Nominal (Rp)
                   </label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-sm sm:text-base text-slate-600">
                       Rp
                     </span>
                     <input
@@ -1279,9 +1279,9 @@ const KasSanduka = () => {
                       className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-bold text-xl text-emerald-600 transition-all"
                     />
                   </div>
-                  <p className="mt-2 text-[10px] font-bold text-slate-400 italic">
+                  <p className="mt-2 text-xs sm:text-sm text-slate-600 font-medium">
                     Terbilang:{" "}
-                    <span className="text-slate-600 uppercase">
+                    <span className="text-slate-800 font-semibold uppercase">
                       {terbilang(formIn.nominal)}{" "}
                       {formIn.nominal > 0 ? "Rupiah" : ""}
                     </span>
@@ -1289,18 +1289,18 @@ const KasSanduka = () => {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                  <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                     Keterangan
                   </label>
                   <div className="relative">
-                    <FaAlignLeft className="absolute left-4 top-4 text-slate-400" />
+                    <FaAlignLeft className="absolute left-4 top-4 text-slate-600" />
                     <textarea
                       value={formIn.keterangan}
                       onChange={(e) =>
                         setFormIn({ ...formIn, keterangan: e.target.value })
                       }
                       placeholder="Keterangan tambahan (mis: Iuran Sanduka anggota Mei 2024)"
-                      className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-medium text-slate-700 h-24 resize-none transition-all"
+                      className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-medium text-sm sm:text-base text-slate-800 placeholder:text-slate-500 h-24 resize-none transition-all"
                     />
                   </div>
                 </div>
@@ -1309,14 +1309,14 @@ const KasSanduka = () => {
                   <button
                     type="button"
                     onClick={() => setShowModalIn(false)}
-                    className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-slate-200 transition-all flex items-center justify-center space-x-2"
+                    className="flex-1 py-4 bg-slate-100 text-slate-700 rounded-2xl font-bold uppercase tracking-wider text-sm hover:bg-slate-200 transition-all flex items-center justify-center space-x-2"
                   >
                     <FaUndo /> <span>Batal</span>
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex-[2] py-4 bg-emerald-500 text-white rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-emerald-600 shadow-xl shadow-emerald-200 transition-all flex items-center justify-center space-x-2 disabled:bg-slate-300"
+                    className="flex-[2] py-4 bg-emerald-600 text-white rounded-2xl font-bold uppercase tracking-wider text-sm hover:bg-emerald-700 shadow-xl shadow-emerald-200 transition-all flex items-center justify-center space-x-2 disabled:bg-slate-400"
                   >
                     {submitting ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1360,7 +1360,7 @@ const KasSanduka = () => {
                     <h3 className="text-lg sm:text-xl font-bold uppercase tracking-tight">
                       Input Pengeluaran
                     </h3>
-                    <p className="text-rose-100 text-[10px] sm:text-xs font-bold">
+                    <p className="text-white text-xs sm:text-sm font-medium">
                       Catat biaya & pengeluaran kas baru
                     </p>
                   </div>
@@ -1380,7 +1380,7 @@ const KasSanduka = () => {
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Tanggal Transaksi
                     </label>
                     <div className="relative">
@@ -1395,12 +1395,12 @@ const KasSanduka = () => {
                             tanggalTransaksi: e.target.value,
                           })
                         }
-                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 transition-all"
+                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                       />
                     </div>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Jenis Pengeluaran
                     </label>
                     <div className="relative">
@@ -1414,7 +1414,7 @@ const KasSanduka = () => {
                             jenisPengeluaran: e.target.value,
                           })
                         }
-                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 appearance-none transition-all"
+                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 appearance-none transition-all"
                       >
                         <option value="Tunai">Tunai</option>
                         <option value="Transfer">Transfer</option>
@@ -1425,7 +1425,7 @@ const KasSanduka = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Pos Pengeluaran
                     </label>
                     <div className="relative">
@@ -1439,7 +1439,7 @@ const KasSanduka = () => {
                             posPengeluaran: e.target.value,
                           })
                         }
-                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 appearance-none transition-all"
+                        className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 appearance-none transition-all"
                       >
                         <option value="">Pilih Pos</option>
                         {posPengeluaranList.map((p) => (
@@ -1452,7 +1452,7 @@ const KasSanduka = () => {
                   </div>
                   {!isSantunanDukaSelected && (
                     <div>
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                      <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                         Cabang
                       </label>
                       <div className="relative">
@@ -1463,7 +1463,7 @@ const KasSanduka = () => {
                           onChange={(e) =>
                             setFormOut({ ...formOut, cabang: e.target.value })
                           }
-                          className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 appearance-none transition-all"
+                          className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 appearance-none transition-all"
                         >
                           <option value="">Pilih Cabang</option>
                           {cabangList.map((c) => (
@@ -1479,7 +1479,7 @@ const KasSanduka = () => {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Pengeluaran Untuk Bulan
                     </label>
                     <select
@@ -1491,7 +1491,7 @@ const KasSanduka = () => {
                           pengeluaranBulan: e.target.value,
                         })
                       }
-                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 transition-all"
+                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                     >
                       {months.map((m) => (
                         <option key={m.value} value={m.label}>
@@ -1501,7 +1501,7 @@ const KasSanduka = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                    <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                       Pengeluaran Untuk Tahun
                     </label>
                     <select
@@ -1513,7 +1513,7 @@ const KasSanduka = () => {
                           pengeluaranTahun: Number(e.target.value),
                         })
                       }
-                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 transition-all"
+                      className="w-full px-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                     >
                       {Array.from(
                         { length: new Date().getFullYear() + 2 - 2020 + 1 },
@@ -1528,11 +1528,11 @@ const KasSanduka = () => {
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                  <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                     Nominal (Rp)
                   </label>
                   <div className="relative">
-                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400">
+                    <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-sm sm:text-base text-slate-600">
                       Rp
                     </span>
                     <input
@@ -1549,9 +1549,9 @@ const KasSanduka = () => {
                       className="w-full pl-12 pr-4 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-xl text-rose-600 transition-all"
                     />
                   </div>
-                  <p className="mt-2 text-[10px] font-bold text-slate-400 italic">
+                  <p className="mt-2 text-xs sm:text-sm text-slate-600 font-medium">
                     Terbilang:{" "}
-                    <span className="text-slate-600 uppercase">
+                    <span className="text-slate-800 font-semibold uppercase">
                       {terbilang(formOut.nominal)}{" "}
                       {formOut.nominal > 0 ? "Rupiah" : ""}
                     </span>
@@ -1562,13 +1562,13 @@ const KasSanduka = () => {
                   <div className="p-5 bg-rose-50 border border-rose-100 rounded-[28px] space-y-4">
                     <div className="flex items-center space-x-2">
                       <FaInfoCircle className="text-rose-500 text-sm" />
-                      <h4 className="text-[11px] font-bold text-rose-700 uppercase tracking-widest">
+                      <h4 className="text-sm font-bold text-rose-800 uppercase tracking-wider">
                         Data Santunan Duka
                       </h4>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                        <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                           Bulan Meninggal
                         </label>
                         <select
@@ -1581,7 +1581,7 @@ const KasSanduka = () => {
                               yangMeninggal: "",
                             })
                           }
-                          className="w-full px-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 transition-all"
+                          className="w-full px-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                         >
                           {months.map((m) => (
                             <option key={m.value} value={m.label}>
@@ -1591,7 +1591,7 @@ const KasSanduka = () => {
                         </select>
                       </div>
                       <div>
-                        <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                        <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                           Tahun Meninggal
                         </label>
                         <select
@@ -1604,7 +1604,7 @@ const KasSanduka = () => {
                               yangMeninggal: "",
                             })
                           }
-                          className="w-full px-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 transition-all"
+                          className="w-full px-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                         >
                           {Array.from(
                             { length: new Date().getFullYear() + 2 - 2020 + 1 },
@@ -1618,7 +1618,7 @@ const KasSanduka = () => {
                       </div>
                     </div>
                     <div>
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                      <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                         Yang Meninggal
                       </label>
                       <div className="relative" ref={dropdownRef}>
@@ -1639,7 +1639,7 @@ const KasSanduka = () => {
                                 : "Cari nama yang meninggal..."
                             }
                             disabled={loadingNames}
-                            className="w-full pl-12 pr-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 transition-all disabled:opacity-50"
+                            className="w-full pl-12 pr-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all disabled:opacity-50"
                           />
                         </div>
                         {filteredNames.length > 0 && isDropdownVisible && (
@@ -1656,12 +1656,12 @@ const KasSanduka = () => {
                           </ul>
                         )}
                         {!loadingNames && allNames.length === 0 && (
-                          <p className="mt-2 text-[10px] text-slate-400 font-medium italic px-1">
+                          <p className="mt-2 text-xs sm:text-sm text-slate-600 font-medium px-1">
                             Tidak ada data.{" "}
                             <button
                               type="button"
                               onClick={() => setShowManualInput(true)}
-                              className="text-rose-500 font-bold underline"
+                              className="text-rose-700 font-bold underline"
                             >
                               Input manual
                             </button>
@@ -1670,7 +1670,7 @@ const KasSanduka = () => {
                       </div>
                     </div>
                     <div>
-                      <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                      <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                         Nama Penerima
                       </label>
                       <input
@@ -1684,25 +1684,25 @@ const KasSanduka = () => {
                           })
                         }
                         placeholder="Nama penerima santunan"
-                        className="w-full px-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-bold text-slate-700 transition-all"
+                        className="w-full px-4 py-3.5 bg-white border border-rose-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 transition-all"
                       />
                     </div>
                   </div>
                 )}
 
                 <div>
-                  <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 block px-1">
+                  <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                     Keterangan
                   </label>
                   <div className="relative">
-                    <FaAlignLeft className="absolute left-4 top-4 text-slate-400" />
+                    <FaAlignLeft className="absolute left-4 top-4 text-slate-600" />
                     <textarea
                       value={formOut.keterangan}
                       onChange={(e) =>
                         setFormOut({ ...formOut, keterangan: e.target.value })
                       }
                       placeholder="Keterangan tambahan (mis: Santunan duka Bpk. Fulan)"
-                      className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-medium text-slate-700 h-24 resize-none transition-all"
+                      className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-medium text-sm sm:text-base text-slate-800 placeholder:text-slate-500 h-24 resize-none transition-all"
                     />
                   </div>
                 </div>
@@ -1712,14 +1712,14 @@ const KasSanduka = () => {
                     type="button"
                     onClick={() => setShowModalOut(false)}
 
-                    className="flex-1 py-4 bg-slate-100 text-slate-600 rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-slate-200 transition-all flex items-center justify-center space-x-2"
+                    className="flex-1 py-4 bg-slate-100 text-slate-700 rounded-2xl font-bold uppercase tracking-wider text-sm hover:bg-slate-200 transition-all flex items-center justify-center space-x-2"
                   >
                     <FaUndo /> <span>Batal</span>
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex-[2] py-4 bg-rose-500 text-white rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-rose-600 shadow-xl shadow-rose-200 transition-all flex items-center justify-center space-x-2 disabled:bg-slate-300"
+                    className="flex-[2] py-4 bg-rose-600 text-white rounded-2xl font-bold uppercase tracking-wider text-sm hover:bg-rose-700 shadow-xl shadow-rose-200 transition-all flex items-center justify-center space-x-2 disabled:bg-slate-400"
                   >
                     {submitting ? (
                       <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1758,7 +1758,7 @@ const KasSanduka = () => {
                 <h2 className="text-2xl sm:text-4xl font-bold mb-1 sm:mb-2 tracking-tighter uppercase">
                   Kelola Pos Sanduka
                 </h2>
-                <p className="text-[10px] sm:text-xs text-slate-400 font-bold uppercase tracking-widest opacity-80">
+                <p className="text-xs sm:text-sm text-slate-200 font-semibold uppercase tracking-wider">
                   Konfigurasi Kategori Transaksi
                 </p>
                 <button
@@ -1774,13 +1774,13 @@ const KasSanduka = () => {
                 <div className="p-1 sm:p-2 bg-slate-900/50 rounded-[24px] sm:rounded-[28px] flex items-center border border-white/10">
                   <button
                     onClick={() => setPosTab("penerimaan")}
-                    className={`flex-1 flex items-center justify-center space-x-1 sm:space-x-2 py-2.5 sm:py-3 rounded-[20px] sm:rounded-[22px] text-[10px] sm:text-xs font-bold transition-all ${posTab === "penerimaan" ? "bg-emerald-500 text-white shadow-lg shadow-emerald-500/20" : "text-slate-400 hover:text-white"}`}
+                    className={`flex-1 flex items-center justify-center space-x-1 sm:space-x-2 py-2.5 sm:py-3 rounded-[20px] sm:rounded-[22px] text-xs sm:text-sm font-bold transition-all ${posTab === "penerimaan" ? "bg-emerald-600 text-white shadow-lg shadow-emerald-500/20" : "text-slate-200 hover:text-white"}`}
                   >
                     <FaArrowUp /> <span>POS PENERIMAAN</span>
                   </button>
                   <button
                     onClick={() => setPosTab("pengeluaran")}
-                    className={`flex-1 flex items-center justify-center space-x-1 sm:space-x-2 py-2.5 sm:py-3 rounded-[20px] sm:rounded-[22px] text-[10px] sm:text-xs font-bold transition-all ${posTab === "pengeluaran" ? "bg-slate-700 text-white shadow-lg" : "text-slate-400 hover:text-white"}`}
+                    className={`flex-1 flex items-center justify-center space-x-1 sm:space-x-2 py-2.5 sm:py-3 rounded-[20px] sm:rounded-[22px] text-xs sm:text-sm font-bold transition-all ${posTab === "pengeluaran" ? "bg-slate-600 text-white shadow-lg" : "text-slate-200 hover:text-white"}`}
                   >
                     <FaArrowDown /> <span>POS PENGELUARAN</span>
                   </button>
@@ -1789,7 +1789,7 @@ const KasSanduka = () => {
 
               {/* Form Section */}
               <div className="p-8 border-b border-slate-100 bg-slate-50/50">
-                <label className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2.5 block px-1">
+                <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2.5 block px-1">
                   Nama Pos{" "}
                   {posTab === "penerimaan" ? "Penerimaan" : "Pengeluaran"} Baru
                 </label>
@@ -1803,13 +1803,13 @@ const KasSanduka = () => {
                       value={newPosName}
                       onChange={(e) => setNewPosName(e.target.value)}
                       placeholder={`Contoh: ${posTab === "penerimaan" ? "Donasi Penerimaan" : "Biaya Perbaikan"}`}
-                      className="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl outline-none font-bold text-slate-700 focus:ring-4 focus:ring-slate-500/5 focus:border-slate-400 transition-all placeholder:text-slate-300"
+                      className="w-full pl-12 pr-4 py-4 bg-white border border-slate-200 rounded-2xl outline-none font-semibold text-sm sm:text-base text-slate-800 focus:ring-4 focus:ring-slate-500/5 focus:border-slate-400 transition-all placeholder:text-slate-500"
                     />
                   </div>
                   <button
                     onClick={handleAddPos}
                     disabled={submitting || !newPosName}
-                    className={`px-8 rounded-2xl font-bold text-xs text-white transition-all shadow-lg disabled:opacity-50 disabled:shadow-none ${posTab === "penerimaan" ? "bg-emerald-500 hover:bg-emerald-600 shadow-emerald-200" : "bg-rose-500 hover:bg-rose-600 shadow-rose-200"}`}
+                    className={`px-8 rounded-2xl font-bold text-sm text-white transition-all shadow-lg disabled:opacity-50 disabled:shadow-none ${posTab === "penerimaan" ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-200" : "bg-rose-600 hover:bg-rose-700 shadow-rose-200"}`}
                   >
                     {submitting ? "..." : "TAMBAH"}
                   </button>
@@ -1818,13 +1818,13 @@ const KasSanduka = () => {
 
               {/* List Section */}
               <div className="p-8 overflow-y-auto flex-1 space-y-3 bg-white">
-                <h4 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center justify-between">
+                <h4 className="text-xs sm:text-sm font-bold text-slate-700 uppercase tracking-wider mb-4 flex items-center justify-between">
                   <span>
                     Daftar Pos{" "}
                     {posTab === "penerimaan" ? "Penerimaan" : "Pengeluaran"}{" "}
                     Saat Ini
                   </span>
-                  <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md">
+                  <span className="bg-slate-100 text-slate-700 px-2 py-1 rounded-md">
                     {
                       (posTab === "penerimaan"
                         ? posPenerimaanList
@@ -1841,22 +1841,22 @@ const KasSanduka = () => {
                   ).map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between p-4 bg-slate-50 border border-slate-100 rounded-2xl group hover:border-slate-300 hover:bg-white transition-all"
+                      className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-2xl group hover:border-slate-300 hover:bg-white transition-all"
                     >
                       <div className="flex items-center space-x-3">
                         <div
-                          className={`w-2 h-2 rounded-full ${posTab === "penerimaan" ? "bg-emerald-400" : "bg-rose-400"}`}
+                          className={`w-2.5 h-2.5 rounded-full ${posTab === "penerimaan" ? "bg-emerald-500" : "bg-rose-500"}`}
                         />
-                        <span className="font-bold text-slate-700">
+                        <span className="font-semibold text-sm sm:text-base text-slate-800">
                           {item.namaPosPenerimaan || item.namaPosPengeluaran}
                         </span>
                       </div>
                       {!item.isSystem && (
                         <button
                           onClick={() => handleDeletePos(item.id, posTab)}
-                          className="w-8 h-8 flex items-center justify-center text-rose-500 hover:bg-rose-50 rounded-lg transition-all opacity-0 group-hover:opacity-100"
+                          className="w-8 h-8 flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
                         >
-                          <FaTrash size={12} />
+                          <FaTrash size={14} />
                         </button>
                       )}
                     </div>
@@ -1866,8 +1866,8 @@ const KasSanduka = () => {
                     : posPengeluaranList
                   ).length === 0 && (
                       <div className="py-12 text-center">
-                        <FaInfoCircle className="mx-auto text-slate-200 text-3xl mb-2" />
-                        <p className="text-xs font-bold text-slate-400">
+                        <FaInfoCircle className="mx-auto text-slate-400 text-3xl mb-2" />
+                        <p className="text-sm font-semibold text-slate-600">
                           Belum ada data pos
                         </p>
                       </div>
@@ -1877,15 +1877,15 @@ const KasSanduka = () => {
 
               {/* Footer */}
               <div className="p-6 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-rose-500">
-                  <FaInfoCircle size={12} />
-                  <p className="text-[10px] font-bold italic tracking-tight uppercase">
+                <div className="flex items-center space-x-2 text-rose-700">
+                  <FaInfoCircle size={14} />
+                  <p className="text-xs sm:text-sm font-semibold tracking-tight uppercase">
                     Pos bawaan sistem tidak dapat dihapus.
                   </p>
                 </div>
                 <button
                   onClick={() => setShowModalPos(false)}
-                  className="px-6 py-3 bg-slate-200 text-slate-600 rounded-2xl text-[10px] font-bold hover:bg-slate-300 transition-all uppercase tracking-widest"
+                  className="px-6 py-3 bg-slate-200 text-slate-700 rounded-2xl text-xs sm:text-sm font-bold hover:bg-slate-300 transition-all uppercase tracking-wider"
                 >
                   Tutup
                 </button>
@@ -1924,10 +1924,10 @@ const KasSanduka = () => {
                   <FaCheckDouble />
                 )}
               </div>
-              <h3 className="text-xl font-bold text-slate-800 mb-2 uppercase tracking-tight">
+              <h3 className="text-xl font-bold text-slate-900 mb-2 uppercase tracking-tight">
                 {confirmModal.title}
               </h3>
-              <p className="text-sm text-slate-400 font-bold leading-relaxed mb-8">
+              <p className="text-sm sm:text-base text-slate-600 font-medium leading-relaxed mb-8">
                 {confirmModal.message}
               </p>
 
@@ -1935,7 +1935,7 @@ const KasSanduka = () => {
                 <button
                   onClick={confirmModal.onConfirm}
                   disabled={confirmModal.isLoading}
-                  className={`w-full py-4 rounded-2xl font-bold uppercase tracking-widest text-xs transition-all flex items-center justify-center space-x-2 ${confirmModal.type === "danger" ? "bg-rose-500 text-white hover:bg-rose-600 shadow-lg shadow-rose-200" : "bg-blue-600 text-white hover:bg-blue-700 shadow-lg shadow-blue-200"}`}
+                  className={`w-full py-4 rounded-2xl font-bold uppercase tracking-wider text-sm transition-all flex items-center justify-center space-x-2 ${confirmModal.type === "danger" ? "bg-rose-600 text-white hover:bg-rose-700 shadow-lg shadow-rose-200" : "bg-blue-700 text-white hover:bg-blue-800 shadow-lg shadow-blue-200"}`}
                 >
                   {confirmModal.isLoading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -1948,7 +1948,7 @@ const KasSanduka = () => {
                     setConfirmModal((prev) => ({ ...prev, isOpen: false }))
                   }
                   disabled={confirmModal.isLoading}
-                  className="w-full py-4 bg-slate-100 text-slate-600 rounded-2xl font-bold uppercase tracking-widest text-xs hover:bg-slate-200 transition-all"
+                  className="w-full py-4 bg-slate-100 text-slate-700 rounded-2xl font-bold uppercase tracking-wider text-sm hover:bg-slate-200 transition-all"
                 >
                   Batal
                 </button>
@@ -1964,31 +1964,31 @@ const KasSanduka = () => {
           <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl p-6 animate-fadeIn">
             {/* HEADER */}
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-lg font-bold text-slate-800">
+              <h2 className="text-xl font-bold text-slate-900">
                 Edit Transaksi
               </h2>
               <button
                 onClick={() => setShowEditModal(false)}
-                className="text-slate-400 hover:text-rose-500"
+                className="text-lg text-slate-600 hover:text-rose-600"
               >
                 ✕
               </button>
             </div>
 
             {/* TABS */}
-            <div className="flex mb-6 border-b">
+            <div className="flex mb-6 border-b border-slate-200">
               <button
-                className={`px-4 py-2 text-sm font-bold ${editJenis === "PEMASUKAN"
-                  ? "border-b-2 border-emerald-500 text-emerald-600"
-                  : "text-slate-400"
+                className={`px-4 py-2 text-sm sm:text-base font-bold ${editJenis === "PEMASUKAN"
+                  ? "border-b-2 border-emerald-600 text-emerald-700"
+                  : "text-slate-500"
                   }`}
               >
                 Pemasukan
               </button>
               <button
-                className={`px-4 py-2 text-sm font-bold ${editJenis === "PENGELUARAN"
-                  ? "border-b-2 border-rose-500 text-rose-500"
-                  : "text-slate-400"
+                className={`px-4 py-2 text-sm sm:text-base font-bold ${editJenis === "PENGELUARAN"
+                  ? "border-b-2 border-rose-600 text-rose-700"
+                  : "text-slate-500"
                   }`}
               >
                 Pengeluaran
@@ -1996,14 +1996,14 @@ const KasSanduka = () => {
             </div>
 
             {/* FORM */}
-            <div className="grid grid-cols-2 gap-4 text-sm">
+            <div className="grid grid-cols-2 gap-4 text-sm sm:text-base">
               <input
                 type="date"
                 value={editForm.tanggalTransaksi || ""}
                 onChange={(e) =>
                   setEditForm({ ...editForm, tanggalTransaksi: e.target.value })
                 }
-                className="border rounded-lg px-3 py-2"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
               />
 
               <input
@@ -2013,7 +2013,7 @@ const KasSanduka = () => {
                 onChange={(e) =>
                   setEditForm({ ...editForm, nomorBukti: e.target.value })
                 }
-                className="border rounded-lg px-3 py-2"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
               />
 
               <input
@@ -2023,7 +2023,7 @@ const KasSanduka = () => {
                 onChange={(e) =>
                   setEditForm({ ...editForm, pos: e.target.value })
                 }
-                className="border rounded-lg px-3 py-2"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
               />
 
               <input
@@ -2033,7 +2033,7 @@ const KasSanduka = () => {
                 onChange={(e) =>
                   setEditForm({ ...editForm, nominal: e.target.value })
                 }
-                className="border rounded-lg px-3 py-2"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
               />
 
               <input
@@ -2043,7 +2043,7 @@ const KasSanduka = () => {
                 onChange={(e) =>
                   setEditForm({ ...editForm, cabang: e.target.value })
                 }
-                className="border rounded-lg px-3 py-2"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
               />
 
               <input
@@ -2053,7 +2053,7 @@ const KasSanduka = () => {
                 onChange={(e) =>
                   setEditForm({ ...editForm, keterangan: e.target.value })
                 }
-                className="border rounded-lg px-3 py-2 col-span-2"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500 col-span-2"
               />
 
               {/* KHUSUS PENGELUARAN */}
@@ -2069,7 +2069,7 @@ const KasSanduka = () => {
                         yangMeninggal: e.target.value,
                       })
                     }
-                    className="border rounded-lg px-3 py-2"
+                    className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
                   />
 
                   <input
@@ -2082,7 +2082,7 @@ const KasSanduka = () => {
                         namaPenerima: e.target.value,
                       })
                     }
-                    className="border rounded-lg px-3 py-2"
+                    className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
                   />
                 </>
               )}
@@ -2092,14 +2092,14 @@ const KasSanduka = () => {
             <div className="flex justify-end gap-2 mt-6">
               <button
                 onClick={() => setShowEditModal(false)}
-                className="px-4 py-2 text-sm bg-slate-100 rounded-lg"
+                className="px-4 py-2 text-sm sm:text-base font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
               >
                 Batal
               </button>
 
               <button
                 onClick={handleSaveEdit}
-                className="px-4 py-2 text-sm bg-indigo-500 text-white rounded-lg hover:bg-indigo-600"
+                className="px-4 py-2 text-sm sm:text-base font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
               >
                 Simpan
               </button>

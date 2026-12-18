@@ -230,6 +230,17 @@ const updateAdminById = async (adminId, formData) => {
   }
 };
 
+const updateAkunUser = async (userId, { nama, passwordLama, passwordBaru }) => {
+  const params = new URLSearchParams();
+  params.append("nama", nama || "");
+  if (passwordLama) params.append("passwordLama", passwordLama);
+  if (passwordBaru) params.append("passwordBaru", passwordBaru);
+  const response = await axiosClient.put(
+    `/api/auth/user/${userId}/akun?${params.toString()}`,
+  );
+  return response.data;
+};
+
 const getUserById = async (userId) => {
   try {
     const response = await axiosClient.get(`/api/auth/user/${userId}`);
@@ -303,6 +314,7 @@ const updateUserById = async (userId, formData) => {
         },
       },
     );
+    return response.data;
   } catch (error) {
     console.error("Error updating user:", error);
     throw error;
@@ -334,6 +346,24 @@ const updateRegisUser = async (userId, data) => {
     return response.data;
   } catch (error) {
     console.error("Error updating register user:", error);
+    throw error;
+  }
+};
+
+const cancelRegisUser = async (userId) => {
+  try {
+    const response = await axiosClient.post(
+      `/api/files/cancelRegisterUser/${userId}`,
+      {},
+      {
+        headers: {
+          "Content-Type": "application/json",
+        },
+      },
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error cancel register user:", error);
     throw error;
   }
 };
@@ -567,12 +597,13 @@ const getRekapById = async (userId) => {
 };
 
 // History Data
-const getHistoryData = async (page = 0, size = 10) => {
+const getHistoryData = async (page = 0, size = 10, filters = {}) => {
   try {
     const response = await axiosClient.get(`/api/history`, {
       params: {
         page,
         size,
+        ...filters,
       },
     });
     return response.data || { content: [], totalElements: 0 };
@@ -3798,6 +3829,19 @@ const getByIdByNominal = async (id) => {
   }
 };
 
+const resetKeuanganAnggota = async (payload) => {
+  try {
+    const response = await axiosClient.post(
+      "/api/rekap-anggota/reset-keuangan",
+      payload,
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error reset keuangan anggota:", error);
+    throw error;
+  }
+};
+
 const importByNominal = async (file, tagihanUntukBulan) => {
   try {
     const formData = new FormData();
@@ -4622,6 +4666,7 @@ export default {
   loginAdmin,
   login,
   getAllAnggota,
+  updateAkunUser,
   getUnverifiedUsers,
   verifyUser,
   RejectUser,
@@ -4697,6 +4742,7 @@ export default {
   getByNIP,
   getKeteranganLainlain,
   updateRegisUser,
+  cancelRegisUser,
   getNoBukti,
   getNoRekening,
   sendSesuaiJumlahTarget,
@@ -4866,6 +4912,7 @@ export default {
   updateByNominal,
   updateByNominalByBulan,
   getByIdByNominal,
+  resetKeuanganAnggota,
   postToBackupNew,
   deleteBalancingById,
   getUnitKerjaByCabang,

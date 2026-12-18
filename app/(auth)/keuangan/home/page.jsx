@@ -844,10 +844,13 @@ function RekapAnggota() {
 
     try {
       const fileResponse = await GlobalApi.getFileByNip(member.nip);
-      if (fileResponse?.sumbangan) {
+      if (fileResponse?.verifikasi === true && fileResponse?.sumbangan) {
         setDaspenValue(parseInt(fileResponse.sumbangan));
       }
-      if (fileResponse?.dataDaspen === true) {
+      if (
+        fileResponse?.verifikasi === true &&
+        fileResponse?.dataDaspen === true
+      ) {
         setNotifDaspen(true);
       } else {
         setNotifDaspen(false);

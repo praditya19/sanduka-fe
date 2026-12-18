@@ -289,14 +289,12 @@ const Page = () => {
         const originalData = await GlobalApi.getAdminById(userId);
 
         const formData = new FormData();
-
-        const passwordToUse = password && password !== originalData.password
-            ? password
-            : originalData.password;
-
-        formData.append("password", passwordToUse);
-        formData.append("passwordNew", password);
-
+        // Password hanya dikirim bila benar-benar diisi.
+        // Kosong = password lama dipertahankan (tidak dikirim).
+        if (password && password.trim()) {
+            formData.append("password", password.trim());
+            formData.append("passwordNew", password.trim());
+        }
         formData.append("daerah", daerah);
         formData.append("email", email);
         formData.append("npapgri", npaPgri);

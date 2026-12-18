@@ -9,6 +9,7 @@ const MemberRow = React.memo(({
   lastUpdatedMemberNip,
   lastUpdatedMemberRef,
   filesDataMap,
+  filesKategoriMap,
   formatTanggal,
   handleMemberClick,
   handlePrintClick,
@@ -66,11 +67,18 @@ const MemberRow = React.memo(({
               `Rp. ${parseInt(member.daspen || 0).toLocaleString("id-ID")}`
             )}
           </div>
-          <div className="text-[10px] text-blue-500 mt-0.5">
-            {member.nip
-              ? filesDataMap[member.nip]
-                ? `Prov: Rp. ${parseInt(filesDataMap[member.nip]).toLocaleString("id-ID")}`
-                : "-"
+          <div className="mt-0.5">
+            {member.nip && filesDataMap[member.nip] ? (
+              <span className="bg-blue-100 text-blue-800 py-0.5 px-2 rounded text-[10px] font-bold">
+                Prov: Rp. {parseInt(filesDataMap[member.nip]).toLocaleString("id-ID")}
+              </span>
+            ) : (
+              <span className="text-[10px] text-blue-500">-</span>
+            )}
+          </div>
+          <div className="text-[10px] text-blue-500 mt-0">
+            {member.nip && filesKategoriMap && filesKategoriMap[member.nip]
+              ? `Kategori: ${filesKategoriMap[member.nip]}`
               : "-"}
           </div>
         </div>

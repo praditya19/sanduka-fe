@@ -526,7 +526,7 @@ const SyncData = () => {
         </header>
       ) : <HeaderMenu />}
       <main className="p-4 md:p-8 pt-24 md:pt-8">
-        <div className="max-w-7xl mx-auto">
+        <div className="w-full px-4">
           <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-6 mt-8">Dashboard Sinkronisasi Data</h1>
 
           {/* TAB NAVIGATION */}
@@ -673,7 +673,7 @@ const SyncData = () => {
                               <td className="py-4 px-6 text-center">{item.npa || "-"}</td>
                               <td className="py-4 px-6 text-center">{item.nip || "-"}</td>
                               <td className="py-4 px-6 text-center">{formatDate(item.tanggalLahir)}</td>
-                              {activeTab !== "kta" && <td className="py-4 px-6 text-center">{getKatPill(item.kategoriDaspen)}</td>}
+                              {activeTab !== "kta" && <td className="py-4 px-6 text-center">{getKatPill(item.kategoriDaspen)}{item.sumbangan != null && <div className="text-[10px] text-blue-500 mt-0.5">{item.sumbangan}</div>}</td>}
                               <td className="py-4 px-6 text-center">{getBooleanPill(item.dataKtaDigital)}</td>
                               <td className="py-4 px-6 text-center">{getBooleanPill(item.dataDaspen)}</td>
                               <td className="py-4 px-6 text-center">{getBooleanPill(item.dataSanduka)}</td>
@@ -700,7 +700,7 @@ const SyncData = () => {
                                   <div className="flex justify-between text-sm"><span className="font-semibold">NIP</span><span>{item.nip || "-"}</span></div>
                                   <div className="flex justify-between text-sm"><span className="font-semibold">Tgl Lahir</span><span>{formatDate(item.tanggalLahir)}</span></div>
                                   <div className="border-t my-2"></div>
-                                  {activeTab !== "kta" && <div className="flex justify-between items-center text-sm"><span className="font-semibold">Kat Daspen</span>{getKatPill(item.kategoriDaspen)}</div>}
+                                  {activeTab !== "kta" && <div className="flex justify-between items-center text-sm"><span className="font-semibold">Kat Daspen</span><div>{getKatPill(item.kategoriDaspen)}{item.sumbangan != null && <div className="text-[10px] text-blue-500">{item.sumbangan}</div>}</div></div>}
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">KTA Digital</span>{getBooleanPill(item.dataKtaDigital)}</div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Daspen</span>{getBooleanPill(item.dataDaspen)}</div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Sanduka</span>{getBooleanPill(item.dataSanduka)}</div>

@@ -11,6 +11,8 @@ export default function Tagihan() {
   const router = useRouter();
   const { token } = useAuth();
   const [isMobile, setIsMobile] = useState(false);
+  const [openInfoAnggota, setOpenInfoAnggota] = useState(false);
+  const [openRincian, setOpenRincian] = useState(true);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [dataIuran, setDataIuran] = useState(null);
   const [dataAnggota, setDataAnggota] = useState(null);
@@ -613,7 +615,11 @@ export default function Tagihan() {
                     dataIuran.sumbangan > 0) ? (
                     <div className="space-y-6">
                       <div className="bg-gradient-to-br from-gray-50 to-blue-50 rounded-xl border border-blue-100 overflow-hidden">
-                        <div className="p-4 border-b border-blue-100 flex items-center">
+                        <button
+                          type="button"
+                          onClick={() => isMobile && setOpenInfoAnggota((v) => !v)}
+                          className={`w-full p-4 border-b border-blue-100 flex items-center text-left ${isMobile ? "cursor-pointer active:bg-blue-50/60" : "cursor-default"}`}
+                        >
                           <div className="bg-blue-600 rounded-full p-2 mr-3 shadow-md">
                             <svg
                               className="w-5 h-5 text-white"
@@ -633,9 +639,19 @@ export default function Tagihan() {
                           <h2 className="text-lg md:text-xl font-bold text-blue-800">
                             Informasi Anggota
                           </h2>
-                        </div>
+                          {isMobile && (
+                            <svg
+                              className={`ml-auto w-5 h-5 text-blue-700 transition-transform duration-200 ${openInfoAnggota ? "rotate-180" : ""}`}
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                            </svg>
+                          )}
+                        </button>
 
-                        <div className="p-4 md:p-6">
+                        <div className={`p-4 md:p-6 ${isMobile && !openInfoAnggota ? "hidden" : ""}`}>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="space-y-4">
                               <div className="flex items-start">
@@ -806,7 +822,24 @@ export default function Tagihan() {
                       </div>
 
                       <div className="bg-white p-4 md:p-6">
-                        <div className="space-y-3">
+                        {isMobile && (
+                          <button
+                            type="button"
+                            onClick={() => setOpenRincian((v) => !v)}
+                            className="w-full flex items-center justify-between mb-3 pb-3 border-b border-gray-100 active:bg-blue-50/60 rounded-lg"
+                          >
+                            <span className="text-sm font-bold text-blue-800 uppercase tracking-wide">Rincian Tagihan</span>
+                            <svg
+                              className={`w-5 h-5 text-blue-700 transition-transform duration-200 ${openRincian ? "rotate-180" : ""}`}
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                            </svg>
+                          </button>
+                        )}
+                        <div className={`space-y-3 ${isMobile && !openRincian ? "hidden" : ""}`}>
                           {dataIuran.pgri > 0 && (
                             <div className="flex justify-between items-center p-2 hover:bg-blue-50 rounded-lg transition-colors">
                               <div className="flex items-center">

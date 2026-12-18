@@ -357,11 +357,7 @@ const CreateEditor = () => {
       });
       return;
     }
-
-    if (!editEditorData.password.trim()) {
-      setEditPasswordError("Password harus diisi");
-      return;
-    }
+    // Password boleh kosong = tidak diubah.
 
     const payload = {
       daerah: editEditorData.daerah || "",
@@ -375,6 +371,10 @@ const CreateEditor = () => {
       passwordNew: editEditorData.password.trim(),
       role: editEditorData.role || "EDITOR",
     };
+    if (!editEditorData.password || !editEditorData.password.trim()) {
+      delete payload.password;
+      delete payload.passwordNew;
+    }
 
     try {
       await GlobalApi.updateEditor(editEditorData.id, payload);
@@ -479,7 +479,8 @@ const CreateEditor = () => {
           <div className="min-h-screen bg-gray-50 p-4 md:p-6">
             <nav className="ml-6 mt-12">
               <ul className="flex flex-wrap space-x-4 md:space-x-6">
-                <li>
+                {sessionStorage.getItem("role") === "SUPERADMIN" && (
+<li>
                   <Link
                     href="/pengaturan/user"
                     className="text-gray-700 hover:text-teal-600"
@@ -487,6 +488,7 @@ const CreateEditor = () => {
                     User
                   </Link>
                 </li>
+)}
 
                 {sessionStorage.getItem("role") === "SUPERADMIN" && (
                   <li>
