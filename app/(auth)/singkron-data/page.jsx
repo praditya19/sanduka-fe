@@ -67,20 +67,15 @@ const TableSkeleton = () => (
   <tbody>
     {[...Array(5)].map((_, i) => (
       <tr key={i} className="animate-pulse">
-        <td className="py-4 px-6"><div className="h-4 bg-gray-200 rounded"></div></td>
-        <td className="py-4 px-6"><div className="h-4 bg-gray-200 rounded"></div></td>
-        <td className="py-4 px-6"><div className="h-4 bg-gray-200 rounded"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded-full w-12 h-6"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded-full w-12 h-6"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded-full w-12 h-6"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded-full w-12 h-6"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded w-20"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-8 bg-gray-200 rounded-full w-8"></div></td>
-        <td className="py-4 px-6 hidden md:table-cell"><div className="h-8 bg-gray-200 rounded-full w-8"></div></td>
+        <td className="py-4 px-4"><div className="h-4 bg-gray-200 rounded"></div></td>
+        <td className="py-4 px-4"><div className="h-4 bg-gray-200 rounded"></div></td>
+        <td className="py-4 px-4 hidden md:table-cell"><div className="h-4 bg-gray-200 rounded"></div></td>
+        <td className="py-4 px-4 hidden md:table-cell"><div className="h-6 bg-gray-200 rounded-full w-14"></div></td>
+        <td className="py-4 px-4 hidden md:table-cell"><div className="h-6 bg-gray-200 rounded-full w-14"></div></td>
+        <td className="py-4 px-4 hidden md:table-cell"><div className="h-6 bg-gray-200 rounded-full w-14"></div></td>
+        <td className="py-4 px-4 hidden md:table-cell"><div className="h-6 bg-gray-200 rounded-full w-20"></div></td>
+        <td className="py-4 px-4 hidden md:table-cell"><div className="h-6 bg-gray-200 rounded-full w-24"></div></td>
+        <td className="py-4 px-4 hidden md:table-cell"><div className="h-6 bg-gray-200 rounded w-16"></div></td>
       </tr>
     ))}
   </tbody>
@@ -102,6 +97,22 @@ const tabs = [
   { key: "kta", label: "Upload KTA Digital", icon: <FaIdCard size={16} /> },
 ];
 
+const SHOW_OPTIONS = [
+  { value: "20", label: "20" },
+  { value: "50", label: "50" },
+  { value: "100", label: "100" },
+  { value: "all", label: "All data" },
+];
+
+const EMPTY_REKAP = {
+  ktaDigital: 0,
+  sanduka: 0,
+  daspen: 0,
+  daspenKategoriI: 0,
+  daspenKategoriII: 0,
+  daspenKategoriIII: 0,
+};
+
 const SyncData = () => {
   const [cabangList, setCabangList] = useState([]);
   const [selectedCabang, setSelectedCabang] = useState("");
@@ -122,7 +133,9 @@ const SyncData = () => {
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const itemsPerPage = 10;
+  const [pageSizeOption, setPageSizeOption] = useState("20");
+  const [rekap, setRekap] = useState(EMPTY_REKAP);
+  const [rekapLoading, setRekapLoading] = useState(true);
   const [visiblePages, setVisiblePages] = useState([]);
   const [role, setRole] = useState("");
   const [filteredTotalFiles, setFilteredTotalFiles] = useState({ totalDaspen: 0, totalKtaDigital: 0 });
@@ -202,7 +215,33 @@ const SyncData = () => {
     }
   }, [selectedCabang]);
 
-  useEffect(() => { setCurrentPage(1); }, [selectedCabang, searchNama, selectedUnitKerja, statusKeanggotaan, activeTab, hideNonAktif]);
+  useEffect(() => { setCurrentPage(1); }, [selectedCabang, searchNama, selectedUnitKerja, statusKeanggotaan, activeTab, hideNonAktif, pageSizeOption]);
+
+  // Rekap 3 data aktif sesuai register_user (mengikuti filter Cabang, Unit Kerja, Pencarian)
+  useEffect(() => {
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setRekapLoading(true);
+      try {
+        const result = await GlobalApi.getCekRekapData(
+          selectedCabang || null,
+          selectedUnitKerja || null,
+          searchNama || null
+        );
+        if (!cancelled && result) {
+          setRekap({ ...EMPTY_REKAP, ...result });
+        }
+      } catch (error) {
+        console.error("Gagal memuat rekap register_user:", error);
+      } finally {
+        if (!cancelled) setRekapLoading(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [selectedCabang, selectedUnitKerja, searchNama]);
 
   const handleSort = (field) => {
     setSortOrder(prev => sortField === field && prev === 'asc' ? 'desc' : 'asc');
@@ -241,14 +280,18 @@ const SyncData = () => {
 
   const daspenData = useMemo(() => data.filter(d => d.kategoriDaspen), [data]);
 
+  const itemsPerPage = pageSizeOption === "all"
+    ? Math.max(filteredData.length, 1)
+    : Number(pageSizeOption);
+
   const paginatedData = useMemo(() => {
     const start = (currentPage - 1) * itemsPerPage;
     return filteredData.slice(start, start + itemsPerPage);
-  }, [filteredData, currentPage]);
+  }, [filteredData, currentPage, itemsPerPage]);
 
   useEffect(() => {
-    setTotalPages(Math.ceil(filteredData.length / itemsPerPage));
-  }, [filteredData]);
+    setTotalPages(Math.max(1, Math.ceil(filteredData.length / itemsPerPage)));
+  }, [filteredData, itemsPerPage]);
 
   useEffect(() => {
     updateVisiblePages(currentPage, totalPages);
@@ -539,27 +582,66 @@ const SyncData = () => {
             ))}
           </div>
 
-          {/* STATS CARDS - BEDA PER TAB */}
-          {activeTab !== "kta" && (
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-3 mb-6">
-              <StatCard icon={<FiList size={20} />} label="Total Anggota" value={katStats.totalAnggota.toLocaleString('id-ID')} color="teal" />
-              <StatCard icon={<FaLayerGroup size={20} />} label="Punya Daspen" value={katStats.totalDaspen.toLocaleString('id-ID')} color="blue" />
-              <StatCard icon={<FaCheckCircle size={20} />} label="Kat I" value={katStats.katI.toLocaleString('id-ID')} color="blue" />
-              <StatCard icon={<FaCheckDouble size={20} />} label="Kat II" value={katStats.katII.toLocaleString('id-ID')} color="amber" />
-              <StatCard icon={<FaUsers size={20} />} label="Kat III" value={katStats.katIII.toLocaleString('id-ID')} color="purple" />
-              <StatCard icon={<FaCheckCircle size={20} />} label="Sinkron" value={katStats.sinkron.toLocaleString('id-ID')} color="teal" />
-              <StatCard icon={<FaExclamationCircle size={20} />} label="Tidak Sinkron" value={katStats.tidakSinkron.toLocaleString('id-ID')} color="rose" />
-              <StatCard icon={<FaHourglassHalf size={20} />} label="Belum Dicek" value={katStats.belumDicek.toLocaleString('id-ID')} color="amber" />
+          {/* REKAP 3 DATA AKTIF SESUAI register_user */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            {/* 1. KTA Digital PGRI */}
+            <div className="bg-white rounded-xl shadow-md border-l-4 border-sky-600 p-5 flex items-center gap-4">
+              <div className="bg-sky-100 text-sky-700 p-3 rounded-full shrink-0">
+                <FaIdCard size={22} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-gray-500">KTA Digital PGRI Aktif</p>
+                {rekapLoading ? (
+                  <div className="h-8 w-24 bg-gray-200 rounded-md animate-pulse mt-1"></div>
+                ) : (
+                  <p className="text-2xl md:text-3xl font-bold text-gray-800">{Number(rekap.ktaDigital || 0).toLocaleString('id-ID')}</p>
+                )}
+                <p className="text-xs text-gray-400 mt-1">Peserta KTA Digital yang berstatus aktif</p>
+              </div>
             </div>
-          )}
-          {activeTab === "kta" && (
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-6">
-              <StatCard icon={<FaIdCard size={20} />} label="Total KTA Digital" value={ktaStats.totalKta.toLocaleString('id-ID')} color="teal" />
-              <StatCard icon={<FaCheckCircle size={20} />} label="Sinkron" value={ktaStats.sinkron.toLocaleString('id-ID')} color="teal" />
-              <StatCard icon={<FaExclamationCircle size={20} />} label="Tidak Sinkron" value={ktaStats.tidakSinkron.toLocaleString('id-ID')} color="rose" />
-              <StatCard icon={<FaHourglassHalf size={20} />} label="Belum Dicek" value={ktaStats.belumDicek.toLocaleString('id-ID')} color="amber" />
+
+            {/* 2. Sanduka */}
+            <div className="bg-white rounded-xl shadow-md border-l-4 border-emerald-600 p-5 flex items-center gap-4">
+              <div className="bg-emerald-100 text-emerald-700 p-3 rounded-full shrink-0">
+                <FaUsers size={22} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-gray-500">Sanduka Aktif</p>
+                {rekapLoading ? (
+                  <div className="h-8 w-24 bg-gray-200 rounded-md animate-pulse mt-1"></div>
+                ) : (
+                  <p className="text-2xl md:text-3xl font-bold text-gray-800">{Number(rekap.sanduka || 0).toLocaleString('id-ID')}</p>
+                )}
+                <p className="text-xs text-gray-400 mt-1">Peserta Sanduka yang berstatus aktif</p>
+              </div>
             </div>
-          )}
+
+            {/* 3. Daspen Kategori I, II, III */}
+            <div className="bg-white rounded-xl shadow-md border-l-4 border-violet-600 p-5 flex items-center gap-4">
+              <div className="bg-violet-100 text-violet-700 p-3 rounded-full shrink-0">
+                <FaLayerGroup size={22} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-gray-500">Daspen Aktif (Kategori I, II, III)</p>
+                {rekapLoading ? (
+                  <div className="h-8 w-24 bg-gray-200 rounded-md animate-pulse mt-1"></div>
+                ) : (
+                  <p className="text-2xl md:text-3xl font-bold text-gray-800">{Number(rekap.daspen || 0).toLocaleString('id-ID')}</p>
+                )}
+                <div className="flex flex-wrap gap-1.5 mt-2">
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">
+                    Kat I: {Number(rekap.daspenKategoriI || 0).toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                    Kat II: {Number(rekap.daspenKategoriII || 0).toLocaleString('id-ID')}
+                  </span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-violet-100 text-violet-700">
+                    Kat III: {Number(rekap.daspenKategoriIII || 0).toLocaleString('id-ID')}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* FILTER SECTION */}
           <div className="bg-white p-6 rounded-xl shadow-md mb-6">
@@ -630,25 +712,44 @@ const SyncData = () => {
 
           {/* TABLE */}
           <div className="bg-white rounded-xl shadow-md overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 md:px-6 py-4 border-b border-gray-100">
+              <div>
+                <h2 className="text-lg font-bold text-gray-800">Data Sinkronisasi Anggota</h2>
+                <p className="text-sm text-gray-500">
+                  {filteredData.length === 0 ? "Tidak ada data yang ditampilkan." : (
+                    <>Menampilkan <span className="font-semibold text-gray-700">{((currentPage - 1) * itemsPerPage + 1).toLocaleString('id-ID')}–{Math.min(currentPage * itemsPerPage, filteredData.length).toLocaleString('id-ID')}</span> dari <span className="font-semibold text-gray-700">{filteredData.length.toLocaleString('id-ID')}</span> data{pageSizeOption === "all" ? " (semua data)." : "."}</>
+                  )}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <label htmlFor="show-count-singkron" className="text-sm font-medium text-gray-600 whitespace-nowrap">Tampil</label>
+                <select
+                  id="show-count-singkron"
+                  value={pageSizeOption}
+                  onChange={(e) => setPageSizeOption(e.target.value)}
+                  className="border border-gray-300 rounded-md px-3 py-2 text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  {SHOW_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
+                <span className="text-sm text-gray-500">baris</span>
+              </div>
+            </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left text-gray-500">
-                <thead className="text-xs text-white uppercase bg-teal-700 sticky top-0 z-10">
+              <table className="w-full md:min-w-[980px] text-sm text-left text-gray-600">
+                <thead className="text-xs text-white uppercase bg-teal-800">
                   <tr>
-                    <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('id')}>No <SortIcon field="id" /></th>
-                    <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('cabang')}>Cabang <SortIcon field="cabang" /></th>
-                    <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('unitKerja')}>Unit Kerja <SortIcon field="unitKerja" /></th>
+                    <th scope="col" className="py-3 px-4 cursor-pointer text-center w-16" onClick={() => handleSort('id')}>No <SortIcon field="id" /></th>
+                    <th scope="col" className="py-3 px-4 cursor-pointer" onClick={() => handleSort('namaAnggota')}>Nama Anggota <SortIcon field="namaAnggota" /></th>
                     {!isMobile && (<>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('namaAnggota')}>Nama <SortIcon field="namaAnggota" /></th>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('npa')}>NPA <SortIcon field="npa" /></th>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('nip')}>NIP <SortIcon field="nip" /></th>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('tanggalLahir')}>Tgl Lahir <SortIcon field="tanggalLahir" /></th>
-                      {activeTab !== "kta" && <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('kategoriDaspen')}>Kat Daspen <SortIcon field="kategoriDaspen" /></th>}
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('dataKtaDigital')}>KTA <SortIcon field="dataKtaDigital" /></th>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('dataDaspen')}>Daspen <SortIcon field="dataDaspen" /></th>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('dataSanduka')}>Sanduka <SortIcon field="dataSanduka" /></th>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('verifikasi')}>Verifikasi <SortIcon field="verifikasi" /></th>
-                      <th scope="col" className="py-3 px-6 cursor-pointer" onClick={() => handleSort('statusKeanggotaan')}>Status <SortIcon field="statusKeanggotaan" /></th>
-                      <th scope="col" className="py-3 px-6 text-center">Aksi</th>
+                      <th scope="col" className="py-3 px-4 cursor-pointer" onClick={() => handleSort('cabang')}>Cabang / Unit Kerja <SortIcon field="cabang" /></th>
+                      <th scope="col" className="py-3 px-4 bg-sky-700 text-center cursor-pointer" onClick={() => handleSort('dataKtaDigital')}>KTA Digital <SortIcon field="dataKtaDigital" /></th>
+                      <th scope="col" className="py-3 px-4 bg-emerald-700 text-center cursor-pointer" onClick={() => handleSort('dataSanduka')}>Sanduka <SortIcon field="dataSanduka" /></th>
+                      <th scope="col" className="py-3 px-4 bg-violet-700 text-center cursor-pointer" onClick={() => handleSort('dataDaspen')}>Daspen <SortIcon field="dataDaspen" /></th>
+                      <th scope="col" className="py-3 px-4 text-center cursor-pointer" onClick={() => handleSort('verifikasi')}>Verifikasi <SortIcon field="verifikasi" /></th>
+                      <th scope="col" className="py-3 px-4 text-center cursor-pointer" onClick={() => handleSort('statusKeanggotaan')}>Status <SortIcon field="statusKeanggotaan" /></th>
+                      <th scope="col" className="py-3 px-4 text-center">Aksi</th>
                     </>)}
                   </tr>
                 </thead>
@@ -659,27 +760,33 @@ const SyncData = () => {
                       const isExpanded = expandedRow === actualIndex;
                       return (
                         <React.Fragment key={item.id || index}>
-                          <tr className="bg-white border-b hover:bg-gray-50">
-                            <td className="py-4 px-6 text-center">
+                          <tr className="bg-white border-b hover:bg-gray-50 transition-colors">
+                            <td className="py-3 px-4 text-center align-top">
                               <div className="flex items-center justify-center md:justify-start">
                                 <span>{actualIndex}</span>
-                                {isMobile && <button onClick={() => toggleExpandRow(actualIndex)} className="ml-2 text-teal-500"><FontAwesomeIcon icon={isExpanded ? faMinusCircle : faPlusCircle} size="lg" /></button>}
+                                {isMobile && <button onClick={() => toggleExpandRow(actualIndex)} className="ml-2 text-teal-600"><FontAwesomeIcon icon={isExpanded ? faMinusCircle : faPlusCircle} size="lg" /></button>}
                               </div>
                             </td>
-                            <td className="py-4 px-6">{item.cabang}</td>
-                            <td className="py-4 px-6">{item.unitKerja}</td>
+                            <td className="py-3 px-4 align-top">
+                              <div className="font-semibold text-slate-800">{item.namaAnggota || "-"}</div>
+                              <div className="text-[11px] text-gray-500 mt-0.5">NPA: {item.npa || "-"} · NIP: {item.nip || "-"}</div>
+                              {isMobile && <div className="text-[11px] text-gray-500 mt-0.5">{item.cabang || "-"} · {item.unitKerja || "-"}</div>}
+                            </td>
                             {!isMobile && (<>
-                              <td className="py-4 px-6 font-medium text-slate-800">{item.namaAnggota}</td>
-                              <td className="py-4 px-6 text-center">{item.npa || "-"}</td>
-                              <td className="py-4 px-6 text-center">{item.nip || "-"}</td>
-                              <td className="py-4 px-6 text-center">{formatDate(item.tanggalLahir)}</td>
-                              {activeTab !== "kta" && <td className="py-4 px-6 text-center">{getKatPill(item.kategoriDaspen)}{item.sumbangan != null && <div className="text-[10px] text-blue-500 mt-0.5">{item.sumbangan}</div>}</td>}
-                              <td className="py-4 px-6 text-center">{getBooleanPill(item.dataKtaDigital)}</td>
-                              <td className="py-4 px-6 text-center">{getBooleanPill(item.dataDaspen)}</td>
-                              <td className="py-4 px-6 text-center">{getBooleanPill(item.dataSanduka)}</td>
-                              <td className="py-4 px-6 text-center">{getVerificationPill(item.verifikasi)}</td>
-                              <td className="py-4 px-6 text-center">{getStatusPill(item.statusKeanggotaan)}</td>
-                              <td className="py-4 px-6 text-center">
+                              <td className="py-3 px-4 align-top">
+                                <div className="font-semibold text-gray-800">{item.cabang || "-"}</div>
+                                <div className="text-xs text-gray-500">{item.unitKerja || "-"}</div>
+                              </td>
+                              <td className="py-3 px-4 align-top bg-sky-50/70 text-center">{getBooleanPill(item.dataKtaDigital)}</td>
+                              <td className="py-3 px-4 align-top bg-emerald-50/70 text-center">{getBooleanPill(item.dataSanduka)}</td>
+                              <td className="py-3 px-4 align-top bg-violet-50/70 text-center">
+                                <div>{getBooleanPill(item.dataDaspen)}</div>
+                                {item.kategoriDaspen && <div className="mt-1">{getKatPill(item.kategoriDaspen)}</div>}
+                                {item.sumbangan != null && <div className="text-[10px] text-blue-500 mt-0.5">{item.sumbangan}</div>}
+                              </td>
+                              <td className="py-3 px-4 align-top text-center">{getVerificationPill(item.verifikasi)}</td>
+                              <td className="py-3 px-4 align-top text-center">{getStatusPill(item.statusKeanggotaan)}</td>
+                              <td className="py-3 px-4 align-top text-center">
                                 <div className="flex items-center justify-center gap-2">
                                   <button onClick={() => handleOpenEdit(item)} className="text-blue-500 hover:text-blue-700 transition p-1" title="Edit Data">
                                     <FaEdit size={16} />
@@ -693,17 +800,19 @@ const SyncData = () => {
                           </tr>
                           {isMobile && isExpanded && (
                             <tr className="bg-gray-50">
-                              <td colSpan="3" className="p-4">
+                              <td colSpan="2" className="p-4">
                                 <div className="space-y-3">
-                                  <div className="flex justify-between text-sm"><span className="font-semibold">Nama</span><span>{item.namaAnggota}</span></div>
+                                  <div className="flex justify-between text-sm"><span className="font-semibold">Nama</span><span className="text-right">{item.namaAnggota}</span></div>
                                   <div className="flex justify-between text-sm"><span className="font-semibold">NPA</span><span>{item.npa || "-"}</span></div>
                                   <div className="flex justify-between text-sm"><span className="font-semibold">NIP</span><span>{item.nip || "-"}</span></div>
                                   <div className="flex justify-between text-sm"><span className="font-semibold">Tgl Lahir</span><span>{formatDate(item.tanggalLahir)}</span></div>
+                                  <div className="flex justify-between text-sm"><span className="font-semibold">Cabang</span><span>{item.cabang || "-"}</span></div>
+                                  <div className="flex justify-between text-sm"><span className="font-semibold">Unit Kerja</span><span className="text-right">{item.unitKerja || "-"}</span></div>
                                   <div className="border-t my-2"></div>
-                                  {activeTab !== "kta" && <div className="flex justify-between items-center text-sm"><span className="font-semibold">Kat Daspen</span><div>{getKatPill(item.kategoriDaspen)}{item.sumbangan != null && <div className="text-[10px] text-blue-500">{item.sumbangan}</div>}</div></div>}
+                                  <div className="flex justify-between items-center text-sm"><span className="font-semibold">Kat Daspen</span><div>{getKatPill(item.kategoriDaspen)}{item.sumbangan != null && <div className="text-[10px] text-blue-500">{item.sumbangan}</div>}</div></div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">KTA Digital</span>{getBooleanPill(item.dataKtaDigital)}</div>
-                                  <div className="flex justify-between items-center text-sm"><span className="font-semibold">Daspen</span>{getBooleanPill(item.dataDaspen)}</div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Sanduka</span>{getBooleanPill(item.dataSanduka)}</div>
+                                  <div className="flex justify-between items-center text-sm"><span className="font-semibold">Daspen</span>{getBooleanPill(item.dataDaspen)}</div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Verifikasi</span>{getVerificationPill(item.verifikasi)}</div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Status</span>{getStatusPill(item.statusKeanggotaan)}</div>
                                   <div className="border-t my-2"></div>
