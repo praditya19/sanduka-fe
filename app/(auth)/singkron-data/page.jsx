@@ -104,6 +104,9 @@ const SHOW_OPTIONS = [
   { value: "all", label: "All data" },
 ];
 
+const isAnggotaAktif = (item) =>
+  String(item?.statusAnggota || "").trim().toLowerCase() === "aktif";
+
 const EMPTY_REKAP = {
   ktaDigital: 0,
   sanduka: 0,
@@ -157,7 +160,7 @@ const SyncData = () => {
   const [duplicates, setDuplicates] = useState([]);
   const [loadingDuplicates, setLoadingDuplicates] = useState(false);
   const [deletingDuplicates, setDeletingDuplicates] = useState(false);
-  const [hideNonAktif, setHideNonAktif] = useState(true);
+  const [dataScope, setDataScope] = useState("aktif");
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [editFormData, setEditFormData] = useState({
     id: null,
@@ -215,7 +218,7 @@ const SyncData = () => {
     }
   }, [selectedCabang]);
 
-  useEffect(() => { setCurrentPage(1); }, [selectedCabang, searchNama, selectedUnitKerja, statusKeanggotaan, activeTab, hideNonAktif, pageSizeOption]);
+  useEffect(() => { setCurrentPage(1); }, [selectedCabang, searchNama, selectedUnitKerja, statusKeanggotaan, activeTab, dataScope, pageSizeOption]);
 
   // Rekap 3 data aktif sesuai register_user (mengikuti filter Cabang, Unit Kerja, Pencarian)
   useEffect(() => {
@@ -253,20 +256,26 @@ const SyncData = () => {
     return <FontAwesomeIcon icon={sortOrder === 'asc' ? faSortUp : faSortDown} className="ml-2" />;
   };
 
-  const filteredData = useMemo(() => {
-    let result = [...data];
-    result = result.filter(item => {
+  const scopeData = useMemo(() => {
+    const result = data.filter(item => {
       const tabMatch = activeTab === "all" ? true
         : activeTab === "daspen" ? item.kategoriDaspen : activeTab === "kta" ? item.dataKtaDigital : true;
       const statusMatch = statusKeanggotaan ? item.statusKeanggotaan?.toLowerCase() === statusKeanggotaan.toLowerCase() : true;
-      const hideMatch = hideNonAktif ? (!item.statusAnggota || item.statusAnggota === 'Aktif') : true;
       const cabangMatch = selectedCabang ? item.cabang === selectedCabang : true;
       const unitKerjaMatch = selectedUnitKerja ? item.unitKerja?.toLowerCase() === selectedUnitKerja?.toLowerCase() : true;
       const namaMatch = searchNama
         ? (item.namaAnggota?.toLowerCase().includes(searchNama) || item.npa?.toLowerCase().includes(searchNama) || item.nip?.toLowerCase().includes(searchNama))
         : true;
-      return tabMatch && cabangMatch && unitKerjaMatch && namaMatch && statusMatch && hideMatch;
+      return tabMatch && cabangMatch && unitKerjaMatch && namaMatch && statusMatch;
     });
+    return {
+      all: result,
+      aktif: result.filter(isAnggotaAktif),
+    };
+  }, [data, activeTab, statusKeanggotaan, selectedCabang, selectedUnitKerja, searchNama]);
+
+  const filteredData = useMemo(() => {
+    let result = [...(dataScope === "aktif" ? scopeData.aktif : scopeData.all)];
     if (sortField) {
       result.sort((a, b) => {
         let va = a[sortField] ?? '', vb = b[sortField] ?? '';
@@ -276,7 +285,7 @@ const SyncData = () => {
       });
     }
     return result;
-  }, [data, activeTab, statusKeanggotaan, selectedCabang, selectedUnitKerja, searchNama, sortField, sortOrder, hideNonAktif]);
+  }, [scopeData, dataScope, sortField, sortOrder]);
 
   const daspenData = useMemo(() => data.filter(d => d.kategoriDaspen), [data]);
 
@@ -470,6 +479,15 @@ const SyncData = () => {
       case 'Tidak Terdaftar': return <span className="bg-red-100 text-red-800 text-xs font-medium px-2.5 py-0.5 rounded-full">Tidak Terdaftar</span>;
       default: return <span className="bg-gray-100 text-gray-800 text-xs font-medium px-2.5 py-0.5 rounded-full">{status || 'N/A'}</span>;
     }
+  };
+
+  const getAnggotaStatusPill = (status) => {
+    const normalized = String(status || "").trim().toLowerCase();
+    if (normalized === "aktif") return <span className="bg-emerald-100 text-emerald-800 text-[11px] font-semibold px-2 py-0.5 rounded-full">Aktif</span>;
+    if (normalized === "pensiun") return <span className="bg-amber-100 text-amber-800 text-[11px] font-semibold px-2 py-0.5 rounded-full">Pensiun</span>;
+    if (normalized === "tidak aktif") return <span className="bg-gray-200 text-gray-700 text-[11px] font-semibold px-2 py-0.5 rounded-full">Tidak Aktif</span>;
+    if (normalized === "meninggal") return <span className="bg-slate-200 text-slate-700 text-[11px] font-semibold px-2 py-0.5 rounded-full">Meninggal</span>;
+    return <span className="bg-gray-100 text-gray-500 text-[11px] font-semibold px-2 py-0.5 rounded-full">Tidak di register_user</span>;
   };
 
   const getBooleanPill = (value) => value
@@ -703,10 +721,28 @@ const SyncData = () => {
                   <option value="Tidak Terdaftar">Tidak Terdaftar</option>
                 </select>
               </div>
-              <div className="w-full flex items-center gap-2">
-                <input type="checkbox" id="hideNonAktif" checked={hideNonAktif} onChange={(e) => setHideNonAktif(e.target.checked)} className="w-4 h-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500" />
-                <label htmlFor="hideNonAktif" className="text-sm text-gray-700 whitespace-nowrap cursor-pointer">Sembunyikan Tidak Aktif / Pensiun</label>
+            </div>
+            <div className="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+              <span className="text-sm font-medium text-gray-600">Tampilkan data:</span>
+              <div className="inline-flex flex-wrap gap-1.5" role="group" aria-label="Cakupan data">
+                <button
+                  type="button"
+                  onClick={() => setDataScope("all")}
+                  aria-pressed={dataScope === "all"}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold border transition ${dataScope === "all" ? "bg-teal-600 text-white border-teal-600 shadow-sm" : "bg-white text-gray-600 border-gray-300 hover:bg-teal-50 hover:text-teal-700"}`}
+                >
+                  Semua Data <span className={`ml-1 text-xs font-bold ${dataScope === "all" ? "text-teal-100" : "text-gray-400"}`}>({scopeData.all.length.toLocaleString('id-ID')})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDataScope("aktif")}
+                  aria-pressed={dataScope === "aktif"}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-semibold border transition ${dataScope === "aktif" ? "bg-emerald-600 text-white border-emerald-600 shadow-sm" : "bg-white text-gray-600 border-gray-300 hover:bg-emerald-50 hover:text-emerald-700"}`}
+                >
+                  Data Aktif <span className={`ml-1 text-xs font-bold ${dataScope === "aktif" ? "text-emerald-100" : "text-gray-400"}`}>({scopeData.aktif.length.toLocaleString('id-ID')})</span>
+                </button>
               </div>
+              <span className="text-xs text-gray-400">Data Aktif = status anggota Aktif hasil sinkronisasi dengan register_user.</span>
             </div>
           </div>
 
@@ -721,19 +757,24 @@ const SyncData = () => {
                   )}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <label htmlFor="show-count-singkron" className="text-sm font-medium text-gray-600 whitespace-nowrap">Tampil</label>
-                <select
-                  id="show-count-singkron"
-                  value={pageSizeOption}
-                  onChange={(e) => setPageSizeOption(e.target.value)}
-                  className="border border-gray-300 rounded-md px-3 py-2 text-sm bg-white text-gray-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                >
-                  {SHOW_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>{option.label}</option>
-                  ))}
-                </select>
-                <span className="text-sm text-gray-500">baris</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-medium text-gray-600 whitespace-nowrap">Tampilkan</span>
+                <div className="inline-flex flex-wrap gap-1.5" role="group" aria-label="Jumlah baris yang ditampilkan">
+                  {SHOW_OPTIONS.map((option) => {
+                    const isActive = pageSizeOption === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        onClick={() => setPageSizeOption(option.value)}
+                        aria-pressed={isActive}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-semibold border transition ${isActive ? "bg-teal-600 text-white border-teal-600 shadow-sm" : "bg-white text-gray-600 border-gray-300 hover:bg-teal-50 hover:text-teal-700"}`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
             <div className="overflow-x-auto">
@@ -785,7 +826,12 @@ const SyncData = () => {
                                 {item.sumbangan != null && <div className="text-[10px] text-blue-500 mt-0.5">{item.sumbangan}</div>}
                               </td>
                               <td className="py-3 px-4 align-top text-center">{getVerificationPill(item.verifikasi)}</td>
-                              <td className="py-3 px-4 align-top text-center">{getStatusPill(item.statusKeanggotaan)}</td>
+                              <td className="py-3 px-4 align-top text-center">
+                                <div className="flex flex-col items-center gap-1">
+                                  {getStatusPill(item.statusKeanggotaan)}
+                                  {getAnggotaStatusPill(item.statusAnggota)}
+                                </div>
+                              </td>
                               <td className="py-3 px-4 align-top text-center">
                                 <div className="flex items-center justify-center gap-2">
                                   <button onClick={() => handleOpenEdit(item)} className="text-blue-500 hover:text-blue-700 transition p-1" title="Edit Data">
@@ -815,6 +861,7 @@ const SyncData = () => {
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Daspen</span>{getBooleanPill(item.dataDaspen)}</div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Verifikasi</span>{getVerificationPill(item.verifikasi)}</div>
                                   <div className="flex justify-between items-center text-sm"><span className="font-semibold">Status</span>{getStatusPill(item.statusKeanggotaan)}</div>
+                                  <div className="flex justify-between items-center text-sm"><span className="font-semibold">Status Anggota</span>{getAnggotaStatusPill(item.statusAnggota)}</div>
                                   <div className="border-t my-2"></div>
                                   <div className="flex justify-between items-center">
                                     <span className="font-semibold">Aksi</span>
