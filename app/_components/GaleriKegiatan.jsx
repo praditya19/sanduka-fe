@@ -125,11 +125,9 @@ const GaleriKegiatan = () => {
   const [nonEventGalleries, setNonEventGalleries] = useState([]);
   const [eventGalleries, setEventGalleries] = useState([]);
   const [rollDetik, setRollDetik] = useState(3);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const [videoDashboards, setVideoDashboards] = useState([]);
-  const nonEventPrevRef = useRef(null);
-  const nonEventNextRef = useRef(null);
-  const gallerySwiperRef = useRef(null);
 
   const [showAllEventsPopup, setShowAllEventsPopup] = useState(false);
   const [showEventDetailPopup, setShowEventDetailPopup] = useState(false);
@@ -154,15 +152,18 @@ const GaleriKegiatan = () => {
     }
   };
 
-  // Terapkan ulang timer saat nilai pengaturan berubah.
+  // Timer bergulir: ganti gambar otomatis sesuai detik dari pengaturan.
   useEffect(() => {
-    const swiper = gallerySwiperRef.current;
-    if (!swiper || !swiper.autoplay) return;
-    const delay = Math.max(1, rollDetik) * 1000;
-    swiper.params.autoplay.delay = delay;
-    swiper.autoplay.stop();
-    swiper.autoplay.start();
+    if (!nonEventGalleries.length) return;
+    const id = setInterval(() => {
+      setActiveIndex((i) => (i + 1) % nonEventGalleries.length);
+    }, Math.max(1, rollDetik) * 1000);
+    return () => clearInterval(id);
   }, [rollDetik, nonEventGalleries]);
+
+  useEffect(() => {
+    if (activeIndex >= nonEventGalleries.length) setActiveIndex(0);
+  }, [nonEventGalleries.length, activeIndex]);
 
   const fetchVideoDashboards = async () => {
     try {
@@ -476,6 +477,12 @@ const GaleriKegiatan = () => {
   const GallerySwiper = ({ items, title }) => {
     const maxDescriptionLength = 250;
     const isEvent = title === "Event";
+    const total = items.length;
+    const current = total ? activeIndex % total : 0;
+    const activeItem = items[current] || null;
+    const goNext = () => setActiveIndex((i) => (i + 1) % Math.max(1, total));
+    const goPrev = () =>
+      setActiveIndex((i) => (i - 1 + Math.max(1, total)) % Math.max(1, total));
 
     const renderDescription = (item) => {
       const plainText = item.deskripsi ? stripHtml(item.deskripsi) : "";
@@ -607,90 +614,83 @@ const GaleriKegiatan = () => {
                 ))}
               </Swiper>
             ) : (
-              <div className="relative w-full">
+              <div className="relative w-full gallery-non-event">
                 <button
-                  ref={nonEventPrevRef}
                   type="button"
                   aria-label="Gambar sebelumnya"
+                  onClick={goPrev}
                   className="gallery-prev-btn absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-teal-700 shadow-lg ring-1 ring-black/10 backdrop-blur transition hover:scale-105 hover:bg-white sm:left-4"
                 >
                   <FaChevronLeft className="text-xl" />
                 </button>
                 <button
-                  ref={nonEventNextRef}
                   type="button"
                   aria-label="Gambar berikutnya"
+                  onClick={goNext}
                   className="gallery-next-btn absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-teal-700 shadow-lg ring-1 ring-black/10 backdrop-blur transition hover:scale-105 hover:bg-white sm:right-4"
                 >
                   <FaChevronRight className="text-xl" />
                 </button>
 
-                <Swiper
-                  modules={[Navigation, Pagination, Autoplay]}
-                  spaceBetween={0}
-                  slidesPerView={1}
-                  onSwiper={(swiper) => {
-                    gallerySwiperRef.current = swiper;
-                  }}
-                  onBeforeInit={(swiper) => {
-                    if (swiper.params.navigation) {
-                      swiper.params.navigation.prevEl = ".gallery-prev-btn";
-                      swiper.params.navigation.nextEl = ".gallery-next-btn";
-                    }
-                  }}
-                  navigation={{
-                    prevEl: ".gallery-prev-btn",
-                    nextEl: ".gallery-next-btn",
-                  }}
-                  pagination={{ clickable: true }}
-                  loop={items.length > 1}
-                  autoplay={{
-                    delay: Math.max(1, rollDetik) * 1000,
-                    disableOnInteraction: false,
-                    pauseOnMouseEnter: false,
-                    waitForTransition: true,
-                  }}
-                  speed={600}
-                  className="w-full !pb-12 gallery-non-event"
-                >
-                  {displayItems.map((item, index) => (
-                    <SwiperSlide
+                <div className="relative w-full h-[300px] overflow-hidden rounded-2xl bg-slate-200 sm:h-[400px] md:h-[500px] lg:h-[600px]">
+                  {items.map((item, index) => (
+                    <div
                       key={`${item.id}-${index}`}
-                      className="flex flex-col items-center pb-4"
+                      className={`group absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                        index === current
+                          ? "opacity-100"
+                          : "pointer-events-none opacity-0"
+                      }`}
                     >
-                      <div className="group relative w-full h-[300px] sm:h-[400px] md:h-[500px] lg:h-[600px] bg-slate-200">
-                        <img
-                          src={item.imageUrl}
-                          alt={stripHtml(item.deskripsi) || "Gallery image"}
-                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                          loading={index === 0 ? "eager" : "lazy"}
-                          decoding="async"
-                          onError={(e) => {
-                            e.target.onerror = null;
-                            e.target.src = "/placeholder-image.jpg";
-                          }}
-                        />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"></div>
-
-                        {/* Keterangan dari pengaturan galeri: muncul saat cursor diarahkan */}
-                        <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-6">
-                          <div className="mx-auto max-w-4xl rounded-2xl bg-black/55 px-4 py-3 text-white backdrop-blur-md shadow-lg opacity-100 transition-opacity duration-300 md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-200">
-                              Keterangan
-                            </p>
-                            <p className="mt-0.5 line-clamp-3 text-sm sm:text-base leading-relaxed">
-                              {stripHtml(item.deskripsi) || item.namaEvent || "-"}
-                            </p>
-                          </div>
+                      <img
+                        src={item.imageUrl}
+                        alt={stripHtml(item.deskripsi) || "Gallery image"}
+                        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                        loading={index === 0 ? "eager" : "lazy"}
+                        decoding="async"
+                        onError={(e) => {
+                          e.target.onerror = null;
+                          e.target.src = "/placeholder-image.jpg";
+                        }}
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"></div>
+                      <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-6">
+                        <div className="mx-auto max-w-4xl rounded-2xl bg-black/55 px-4 py-3 text-white opacity-100 shadow-lg backdrop-blur-md transition-opacity duration-300 md:opacity-0 md:translate-y-2 md:group-hover:translate-y-0 md:group-hover:opacity-100">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-200">
+                            Keterangan
+                          </p>
+                          <p className="mt-0.5 line-clamp-3 text-sm leading-relaxed sm:text-base">
+                            {stripHtml(item.deskripsi) || item.namaEvent || "-"}
+                          </p>
                         </div>
                       </div>
-
-                      <div className="mt-6 text-center w-full px-4 md:px-12 lg:px-24 max-w-5xl mx-auto">
-                        <div>{renderDescription(item)}</div>
-                      </div>
-                    </SwiperSlide>
+                    </div>
                   ))}
-                </Swiper>
+                </div>
+
+                {total > 1 && (
+                  <div className="mt-4 flex justify-center gap-2">
+                    {items.map((_, index) => (
+                      <button
+                        key={index}
+                        type="button"
+                        aria-label={`Tampilkan gambar ${index + 1}`}
+                        onClick={() => setActiveIndex(index)}
+                        className={`h-2.5 rounded-full transition-all ${
+                          index === current
+                            ? "w-7 bg-teal-600"
+                            : "w-2.5 bg-slate-300 hover:bg-teal-300"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                )}
+
+                {activeItem && (
+                  <div className="mt-4 text-center w-full px-4 md:px-12 lg:px-24 max-w-5xl mx-auto">
+                    <div>{renderDescription(activeItem)}</div>
+                  </div>
+                )}
               </div>
             )}
           </div>
