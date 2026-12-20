@@ -2683,9 +2683,13 @@ const createSidebarGallery = async (data) => {
   try {
     const formData = new FormData();
     formData.append("category", data.category);
-    formData.append("deskripsi", data.deskripsi);
-    formData.append("namaEvent", data.namaEvent);
-    if (data.isTerlewat !== undefined) {
+    if (data.deskripsi !== undefined && data.deskripsi !== null) {
+      formData.append("deskripsi", data.deskripsi);
+    }
+    if (data.namaEvent) {
+      formData.append("namaEvent", data.namaEvent);
+    }
+    if (data.isTerlewat !== undefined && data.isTerlewat !== null) {
       formData.append("isTerlewat", data.isTerlewat);
     }
     if (data.photo) {
@@ -2706,9 +2710,15 @@ const updateSidebarGallery = async (id, data) => {
   try {
     const formData = new FormData();
     formData.append("category", data.category);
-    formData.append("deskripsi", data.deskripsi);
-    formData.append("namaEvent", data.namaEvent);
-    formData.append("isTerlewat", data.isTerlewat);
+    if (data.deskripsi !== undefined && data.deskripsi !== null) {
+      formData.append("deskripsi", data.deskripsi);
+    }
+    if (data.namaEvent) {
+      formData.append("namaEvent", data.namaEvent);
+    }
+    if (data.isTerlewat !== undefined && data.isTerlewat !== null) {
+      formData.append("isTerlewat", data.isTerlewat);
+    }
     if (data.photo) {
       formData.append("photo", data.photo);
     }

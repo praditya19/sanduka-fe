@@ -176,6 +176,77 @@ const Page = () => {
   const [savingTimer, setSavingTimer] = useState(false);
   const profileImageUrl = "/profile.png";
   const [fotoBase64, setFotoBase64] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
+  const [editingPhoto, setEditingPhoto] = useState(null);
+  const [compressing, setCompressing] = useState(false);
+  const previewUrlRef = useRef(null);
+
+  const getPhotoSrc = (photo) => {
+    if (!photo) return null;
+    if (typeof photo !== "string") return null;
+    if (photo.startsWith("data:") || photo.startsWith("http")) return photo;
+    return `data:image/jpeg;base64,${photo}`;
+  };
+
+  // Kompres di browser sebelum upload: maks 1600x1200, JPEG kualitas 0.85.
+  const compressImageFile = (file) =>
+    new Promise((resolve) => {
+      if (!file || !file.type || !file.type.startsWith("image/")) {
+        resolve(file);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => resolve(file);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.onerror = () => resolve(file);
+        img.onload = () => {
+          try {
+            const scale = Math.min(
+              1,
+              1600 / img.width,
+              1200 / img.height,
+            );
+            const width = Math.max(1, Math.round(img.width * scale));
+            const height = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = "high";
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) {
+                  resolve(file);
+                  return;
+                }
+                const name = (file.name || "gambar").replace(/\.[^.]+$/, "") + ".jpg";
+                resolve(new File([blob], name, { type: "image/jpeg" }));
+              },
+              "image/jpeg",
+              0.85,
+            );
+          } catch (e) {
+            resolve(file);
+          }
+        };
+        img.src = event.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const handleResize = () => {
     setIsMobile(window.innerWidth <= 768);
@@ -262,10 +333,11 @@ const Page = () => {
   };
 
   const preloadImage = (gallery) => {
-    if (gallery.photo) {
+    const src = getPhotoSrc(gallery.photo);
+    if (src) {
       return new Promise((resolve) => {
         const img = new Image();
-        img.src = `data:image/jpeg;base64,${gallery.photo}`;
+        img.src = src;
         img.onload = resolve;
         img.onerror = resolve;
       });
@@ -279,9 +351,25 @@ const Page = () => {
     localStorage.setItem("isSidebarOpen", newSidebarState);
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    setSelectedFile(file);
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) {
+      setSelectedFile(null);
+      setPreviewUrl(null);
+      setEditingPhoto(null);
+      return;
+    }
+
+    setCompressing(true);
+    const optimized = await compressImageFile(file);
+    setSelectedFile(optimized);
+
+    if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+    const url = URL.createObjectURL(file);
+    previewUrlRef.current = url;
+    setPreviewUrl(url);
+    setEditingPhoto(null);
+    setCompressing(false);
   };
 
   const handleEdit = (gallery) => {
@@ -291,6 +379,12 @@ const Page = () => {
     setNamaEvent(gallery.namaEvent || "");
     setStatusEvent(gallery.isTerlewat ? "true" : "false");
     setSelectedFile(null);
+    setEditingPhoto(getPhotoSrc(gallery.photo));
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+    setPreviewUrl(null);
 
     setTimeout(() => {
       if (window.jQuery && window.jQuery(".note-editable").length) {
@@ -301,6 +395,12 @@ const Page = () => {
 
   const resetForm = () => {
     setSelectedFile(null);
+    setPreviewUrl(null);
+    setEditingPhoto(null);
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
     setDeskripsi("");
     setCategory("NON EVENT");
     setNamaEvent("");
@@ -1267,13 +1367,13 @@ const Page = () => {
     return (
       <div className="border p-4 rounded relative">
         {gallery.photo && (
-          <div className="relative w-full h-48 mb-2">
+          <div className="relative w-full h-48 mb-2 overflow-hidden rounded-lg bg-slate-100">
             <img
-              src={`data:image/jpeg;base64,${gallery.photo}`}
+              src={getPhotoSrc(gallery.photo)}
               alt={deskripsi}
-              className="absolute inset-0 w-full h-full object-cover rounded"
-              loading="eager"
-              decoding="sync"
+              className="absolute inset-0 w-full h-full object-contain"
+              loading="lazy"
+              decoding="async"
               onError={(e) => {
                 e.target.onerror = null;
                 e.target.src = "/placeholder-image.jpg";
@@ -1612,8 +1712,33 @@ const Page = () => {
                       />
                     </div>
                     <p className="mt-1 text-xs text-gray-500">
-                      Format: JPG, PNG, GIF (Max 5MB)
+                      Format: JPG, PNG, GIF, WebP (Max 10MB). Gambar akan
+                      otomatis disesuaikan maksimal 1600×1200 px, JPEG kualitas
+                      85% agar tampil tajam di beranda.
                     </p>
+                    {compressing && (
+                      <p className="mt-1 text-xs text-teal-600">
+                        Menyesuaikan kualitas gambar...
+                      </p>
+                    )}
+                    {(previewUrl || (editingId && editingPhoto)) && (
+                      <div className="mt-3">
+                        <p className="mb-1 text-xs font-semibold text-gray-600">
+                          Pratinjau foto
+                        </p>
+                        <div className="h-48 w-full overflow-hidden rounded-lg bg-slate-100">
+                          <img
+                            src={previewUrl || editingPhoto}
+                            alt="Pratinjau foto galeri"
+                            className="h-full w-full object-contain"
+                            onError={(e) => {
+                              e.target.onerror = null;
+                              e.target.src = "/placeholder-image.jpg";
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Action Buttons */}
