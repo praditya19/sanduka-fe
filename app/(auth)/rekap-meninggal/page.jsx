@@ -5,6 +5,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFilter, faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 import { useRouter } from "next/navigation";
 import Sidebar from "@/app/_components/Sidebar";
+import HeaderHome from "@/app/_components/HeaderHome";
+import HeaderMobile from "@/app/_components/HeaderMobile";
 import GlobalApi from "@/app/_utils/GlobalApi";
 import toast, { Toaster } from "react-hot-toast";
 import { Input } from "@/components/ui/input";
@@ -458,35 +460,6 @@ const Page = () => {
     setTimeout(() => document.body.removeChild(iframe), 1500);
   };
 
-  const header = (
-    <header className="fixed inset-x-0 top-0 z-50 bg-gradient-to-r from-teal-700 to-emerald-700 text-white shadow-lg">
-      <div
-        className={`flex w-full items-center justify-between px-4 py-3 sm:px-6 lg:px-8 ${
-          isSidebarOpen ? "md:pl-[17rem]" : "md:pl-6"
-        } pl-12`}
-      >
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.back()}
-            className="rounded-full p-1.5 transition hover:bg-white/15"
-            aria-label="Kembali"
-          >
-            <FontAwesomeIcon icon={faArrowLeft} size="sm" />
-          </button>
-          <div>
-            <p className="text-[10px] uppercase tracking-widest text-teal-100">
-              PGRI Kabupaten Jepara
-            </p>
-            <h1 className="text-sm font-bold sm:text-base">Rekap Lapor Sanduka</h1>
-          </div>
-        </div>
-        <span className="hidden text-xs text-teal-100 sm:block">
-          Data duka anggota
-        </span>
-      </div>
-    </header>
-  );
-
   const emptyState = (
     <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
       <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
@@ -507,7 +480,7 @@ const Page = () => {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 pt-20">
+    <div className="min-h-screen flex flex-col bg-slate-50/70 text-slate-800 pt-14">
       {notification && (
         <NotificationPopup
           type={notification.type}
@@ -515,8 +488,8 @@ const Page = () => {
           onClose={() => setNotification(null)}
         />
       )}
-      {header}
-      <Toaster position="top-center" />
+      <Toaster position="top-right" />
+      {isMobile ? <HeaderMobile showBack={true} /> : <HeaderHome showBack={true} />}
 
       <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} />
 
