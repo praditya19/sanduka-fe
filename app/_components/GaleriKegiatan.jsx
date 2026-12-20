@@ -123,6 +123,7 @@ const GaleriKegiatan = () => {
   const [expandedItems, setExpandedItems] = useState({});
   const [nonEventGalleries, setNonEventGalleries] = useState([]);
   const [eventGalleries, setEventGalleries] = useState([]);
+  const [rollDetik, setRollDetik] = useState(3);
 
   const [videoDashboards, setVideoDashboards] = useState([]);
 
@@ -136,7 +137,18 @@ const GaleriKegiatan = () => {
     fetchUserData();
     fetchEventParticipants();
     fetchVideoDashboards();
+    fetchGallerySettings();
   }, []);
+
+  const fetchGallerySettings = async () => {
+    try {
+      const data = await GlobalApi.getGallerySettings();
+      const detik = Number(data?.detik);
+      if (Number.isFinite(detik) && detik > 0) setRollDetik(detik);
+    } catch (error) {
+      console.error("Error fetching gallery settings:", error);
+    }
+  };
 
   const fetchVideoDashboards = async () => {
     try {
@@ -584,7 +596,12 @@ const GaleriKegiatan = () => {
                   navigation={true}
                   pagination={{ clickable: true }}
                   loop={true}
-                  autoplay={{ delay: 3000, disableOnInteraction: false }}
+                  autoplay={{
+                    delay: Math.max(1, rollDetik) * 1000,
+                    disableOnInteraction: false,
+                    pauseOnMouseEnter: true,
+                  }}
+                  speed={600}
                   className="w-full !pb-12"
                 >
                   {displayItems.map((item) => (
@@ -592,18 +609,30 @@ const GaleriKegiatan = () => {
                       key={item.id}
                       className="flex flex-col items-center pb-4"
                     >
-                      <div className="relative w-full h-[300px] sm:h-[400px] md:h-[500px] lg:h-[600px]">
+                      <div className="group relative w-full h-[300px] sm:h-[400px] md:h-[500px] lg:h-[600px]">
                         <Image
                           src={item.imageUrl}
                           alt={stripHtml(item.deskripsi) || "Gallery image"}
                           fill
                           unoptimized={true}
                           sizes="100vw"
-                          className="object-cover"
+                          className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                           priority={true}
                           quality={90}
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"></div>
+
+                        {/* Keterangan dari pengaturan galeri: muncul saat cursor diarahkan */}
+                        <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-6">
+                          <div className="mx-auto max-w-4xl rounded-2xl bg-black/55 px-4 py-3 text-white backdrop-blur-md shadow-lg opacity-100 transition-opacity duration-300 md:opacity-0 md:translate-y-2 md:group-hover:opacity-100 md:group-hover:translate-y-0">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-200">
+                              Keterangan
+                            </p>
+                            <p className="mt-0.5 line-clamp-3 text-sm sm:text-base leading-relaxed">
+                              {stripHtml(item.deskripsi) || item.namaEvent || "-"}
+                            </p>
+                          </div>
+                        </div>
                       </div>
 
                       <div className="mt-6 text-center w-full px-4 md:px-12 lg:px-24 max-w-5xl mx-auto">

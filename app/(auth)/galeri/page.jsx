@@ -171,6 +171,9 @@ const Page = () => {
   const formRef = useRef(null);
   const itemsPerPage = 6;
   const [notification, setNotification] = useState(null);
+  const [rollDetik, setRollDetik] = useState(3);
+  const [rollDetikInput, setRollDetikInput] = useState(3);
+  const [savingTimer, setSavingTimer] = useState(false);
   const profileImageUrl = "/profile.png";
   const [fotoBase64, setFotoBase64] = useState(null);
 
@@ -187,6 +190,7 @@ const Page = () => {
     fetchNonEventGalleries();
     fetchEventGalleries();
     fetchInfoGalleries();
+    fetchGallerySettings();
 
     return () => window.removeEventListener("resize", handleResize);
   }, []);
@@ -334,6 +338,39 @@ const Page = () => {
         type: "error",
         message: "Gagal mengubah status event.",
       });
+    }
+  };
+
+  const fetchGallerySettings = async () => {
+    try {
+      const data = await GlobalApi.getGallerySettings();
+      const detik = Number(data?.detik) || 3;
+      setRollDetik(detik);
+      setRollDetikInput(detik);
+    } catch (error) {
+      console.error("Error fetching gallery settings:", error);
+    }
+  };
+
+  const handleSaveTimer = async () => {
+    const detik = Math.min(60, Math.max(1, Number(rollDetikInput) || 3));
+    setSavingTimer(true);
+    try {
+      const data = await GlobalApi.updateGallerySettings(detik);
+      const tersimpan = Number(data?.detik) || detik;
+      setRollDetik(tersimpan);
+      setRollDetikInput(tersimpan);
+      setNotification({
+        type: "success",
+        message: `Timer rolling galeri disimpan: ${tersimpan} detik.`,
+      });
+    } catch (error) {
+      setNotification({
+        type: "error",
+        message: "Gagal menyimpan timer rolling galeri.",
+      });
+    } finally {
+      setSavingTimer(false);
     }
   };
 
@@ -1427,6 +1464,47 @@ const Page = () => {
           }`}
         >
           <div className="w-full py-14 p-4">
+            {/* Pengaturan timer rolling galeri beranda */}
+            <div className="mb-8 rounded-2xl border border-teal-100 bg-white p-5 shadow-lg">
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <h2 className="text-lg font-semibold text-teal-800">
+                    Pengaturan Rolling Galeri Beranda
+                  </h2>
+                  <p className="mt-1 text-sm text-gray-600">
+                    Atur jeda perpindahan gambar galeri di halaman Home. Keterangan
+                    gambar diambil dari kolom Keterangan pada galeri.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label className="mb-1.5 block text-sm font-semibold text-gray-700">
+                      Timer (detik)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="60"
+                      value={rollDetikInput}
+                      onChange={(e) => setRollDetikInput(e.target.value)}
+                      className="w-28 rounded-xl border border-gray-300 bg-gray-50 px-4 py-2.5 text-gray-700 focus:border-teal-500 focus:ring-2 focus:ring-teal-500"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveTimer}
+                    disabled={savingTimer}
+                    className="rounded-xl bg-teal-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:opacity-50"
+                  >
+                    {savingTimer ? "Menyimpan..." : "Simpan Timer"}
+                  </button>
+                </div>
+              </div>
+              <p className="mt-3 text-xs text-gray-500">
+                Timer tersimpan saat ini: <strong>{rollDetik} detik</strong>
+              </p>
+            </div>
+
             {/* Form Section */}
             <div className="mb-10">
               <div className="bg-white rounded-2xl shadow-xl overflow-hidden">

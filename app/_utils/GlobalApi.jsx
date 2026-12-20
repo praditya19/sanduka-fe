@@ -10,6 +10,19 @@ const axiosClient = axios.create({
     "Content-Type": "application/json",
   },
 });
+
+axiosClient.interceptors.request.use((config) => {
+  if (typeof window !== "undefined") {
+    const token = sessionStorage.getItem("authToken");
+    if (token) {
+      config.headers = config.headers || {};
+      if (!config.headers.Authorization) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    }
+  }
+  return config;
+});
 // Konversi Gambar Dalam Format Base64
 const base64ToBlob = (base64, mime) => {
   const byteChars = atob(base64);
@@ -474,6 +487,13 @@ const cekNpa = async (npa) => {
       throw new Error("Terjadi kesalahan pada jaringan");
     }
   }
+};
+
+const cekNpaPublik = async (npa) => {
+  const response = await axiosClient.get(
+    `/api/auth/cek-anggota/${encodeURIComponent(npa)}`,
+  );
+  return response.data;
 };
 const getAllAdmin = (page = 0, size = 10, nama = "", email = "") => {
   let query = `?page=${page}&size=${size}`;
@@ -2754,6 +2774,26 @@ const deleteSidebarGallery = async (id) => {
   }
 };
 
+const getGallerySettings = async () => {
+  try {
+    const response = await axiosClient.get("/api/sidebar-gallery/settings");
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
+const updateGallerySettings = async (detik) => {
+  try {
+    const response = await axiosClient.put("/api/sidebar-gallery/settings", {
+      detik,
+    });
+    return response.data;
+  } catch (error) {
+    throw error;
+  }
+};
+
 const createNamaRanting = async (namaRanting) => {
   try {
     const response = await axiosClient.post("/api/nama-ranting", namaRanting);
@@ -3100,19 +3140,21 @@ const getRealisasiFromKasSanduka = async (bulan, tahun) => {
 
     const dataKasSanduka = Array.isArray(res) ? res : res?.data || [];
 
-    // Filter hanya PEMASUKAN
+    // Filter hanya PEMASUKAN (kecuali saldo awal)
     const pemasukanData = dataKasSanduka.filter((item) => {
-      const match = item.jenis === "PEMASUKAN";
-      if (match) {
-      }
-      return match;
+      const isPemasukan = item.jenis === "PEMASUKAN";
+      const isSaldoAwal = (item.nomorBukti || "")
+        .toUpperCase()
+        .includes("SALDO AWAL");
+      return isPemasukan && !isSaldoAwal;
     });
 
     // Group dan total per cabang
     const grouped = {};
 
-    pemasukanData.forEach((item, index) => {
-      const cabang = extractCabangFromKeterangan(item.keterangan);
+    pemasukanData.forEach((item) => {
+      const cabangField = (item.cabang || "").trim().replace(/\s+/g, " ").toUpperCase();
+      const cabang = cabangField || extractCabangFromKeterangan(item.keterangan);
 
       if (cabang) {
         if (!grouped[cabang]) {
@@ -3122,10 +3164,8 @@ const getRealisasiFromKasSanduka = async (bulan, tahun) => {
           };
         }
 
-        grouped[cabang].totalNominal += item.debet || 0;
+        grouped[cabang].totalNominal += Number(item.debet) || 0;
         grouped[cabang].jumlahTransaksi += 1;
-      } else {
-        console.log(`   ❌ Failed to extract cabang`);
       }
     });
 
@@ -4694,6 +4734,7 @@ export default {
   addCabang,
   deleteCabang,
   cekNpa,
+  cekNpaPublik,
   searchUsers,
   getUserById,
   getUserByNpa,
@@ -4819,6 +4860,8 @@ export default {
   getSidebarGalleryByCategory,
   deletePosPenerimaanSanduka,
   deleteSidebarGallery,
+  getGallerySettings,
+  updateGallerySettings,
   createNamaRanting,
   getNamaRantingCabang,
   getNamaRantingByCabang,
