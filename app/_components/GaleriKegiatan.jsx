@@ -129,6 +129,7 @@ const GaleriKegiatan = () => {
   const [videoDashboards, setVideoDashboards] = useState([]);
   const nonEventPrevRef = useRef(null);
   const nonEventNextRef = useRef(null);
+  const gallerySwiperRef = useRef(null);
 
   const [showAllEventsPopup, setShowAllEventsPopup] = useState(false);
   const [showEventDetailPopup, setShowEventDetailPopup] = useState(false);
@@ -152,6 +153,16 @@ const GaleriKegiatan = () => {
       console.error("Error fetching gallery settings:", error);
     }
   };
+
+  // Terapkan ulang timer saat nilai pengaturan berubah.
+  useEffect(() => {
+    const swiper = gallerySwiperRef.current;
+    if (!swiper || !swiper.autoplay) return;
+    const delay = Math.max(1, rollDetik) * 1000;
+    swiper.params.autoplay.delay = delay;
+    swiper.autoplay.stop();
+    swiper.autoplay.start();
+  }, [rollDetik, nonEventGalleries]);
 
   const fetchVideoDashboards = async () => {
     try {
@@ -601,7 +612,7 @@ const GaleriKegiatan = () => {
                   ref={nonEventPrevRef}
                   type="button"
                   aria-label="Gambar sebelumnya"
-                  className="absolute left-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-teal-700 shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:bg-white hover:scale-105 sm:left-4"
+                  className="gallery-prev-btn absolute left-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-teal-700 shadow-lg ring-1 ring-black/10 backdrop-blur transition hover:scale-105 hover:bg-white sm:left-4"
                 >
                   <FaChevronLeft className="text-xl" />
                 </button>
@@ -609,7 +620,7 @@ const GaleriKegiatan = () => {
                   ref={nonEventNextRef}
                   type="button"
                   aria-label="Gambar berikutnya"
-                  className="absolute right-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-teal-700 shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:bg-white hover:scale-105 sm:right-4"
+                  className="gallery-next-btn absolute right-2 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-white/90 text-teal-700 shadow-lg ring-1 ring-black/10 backdrop-blur transition hover:scale-105 hover:bg-white sm:right-4"
                 >
                   <FaChevronRight className="text-xl" />
                 </button>
@@ -618,22 +629,26 @@ const GaleriKegiatan = () => {
                   modules={[Navigation, Pagination, Autoplay]}
                   spaceBetween={0}
                   slidesPerView={1}
+                  onSwiper={(swiper) => {
+                    gallerySwiperRef.current = swiper;
+                  }}
                   onBeforeInit={(swiper) => {
                     if (swiper.params.navigation) {
-                      swiper.params.navigation.prevEl = nonEventPrevRef.current;
-                      swiper.params.navigation.nextEl = nonEventNextRef.current;
+                      swiper.params.navigation.prevEl = ".gallery-prev-btn";
+                      swiper.params.navigation.nextEl = ".gallery-next-btn";
                     }
                   }}
                   navigation={{
-                    prevEl: nonEventPrevRef.current,
-                    nextEl: nonEventNextRef.current,
+                    prevEl: ".gallery-prev-btn",
+                    nextEl: ".gallery-next-btn",
                   }}
                   pagination={{ clickable: true }}
                   loop={items.length > 1}
                   autoplay={{
                     delay: Math.max(1, rollDetik) * 1000,
                     disableOnInteraction: false,
-                    pauseOnMouseEnter: true,
+                    pauseOnMouseEnter: false,
+                    waitForTransition: true,
                   }}
                   speed={600}
                   className="w-full !pb-12 gallery-non-event"
