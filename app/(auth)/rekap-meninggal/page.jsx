@@ -304,6 +304,28 @@ const Page = () => {
     return { nama, npa, tanggal, jam };
   };
 
+  // Frontend menampilkan field khusus Data_Pelapor dari backend bila tersedia.
+  // Fallback: parsed dari Date_lapor (format lama).
+  const formatDataPelapor = (item) => {
+    const raw = item?.Data_Pelapor;
+    if (raw) {
+      const lines = String(raw)
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      return { nama: lines[0] || "-", meta: lines.slice(1) };
+    }
+    const parsed = cleanDataPelapor(item?.Date_lapor);
+    return {
+      nama: parsed.nama,
+      meta: [
+        `NPA: ${parsed.npa}`,
+        `Tanggal lapor: ${parsed.tanggal}`,
+        `Jam: ${parsed.jam}`,
+      ],
+    };
+  };
+
   useEffect(() => {
     const normalize = (data, isTerima) =>
       (data || []).map((item) => ({
@@ -311,6 +333,7 @@ const Page = () => {
         Keterangan: cleanKeterangan(item.Keterangan),
         Data_Meninggal: cleanDataMeninggal(item.Data_Meninggal),
         Data_Pelapor: cleanDataPelapor(item.Date_lapor),
+        Pelapor: formatDataPelapor(item),
         isTerima,
       }));
 
@@ -329,8 +352,8 @@ const Page = () => {
             item.Data_Meninggal,
             item.Cabang,
             item.Keterangan,
-            item.Data_Pelapor?.nama,
-            item.Data_Pelapor?.npa,
+            item.Pelapor?.nama,
+            ...(item.Pelapor?.meta || []),
             item.Nama_Penerima,
           ]
             .filter(Boolean)
@@ -390,7 +413,7 @@ const Page = () => {
         (item, index) => `
         <tr>
           <td>${index + 1}</td>
-          <td>${escapeHtml(item.Data_Pelapor?.nama)}<br><small>NPA: ${escapeHtml(item.Data_Pelapor?.npa)}</small><br><small>${escapeHtml(item.Data_Pelapor?.tanggal)} ${escapeHtml(item.Data_Pelapor?.jam)}</small></td>
+          <td>${escapeHtml(item.Pelapor?.nama)}<br>${(item.Pelapor?.meta || []).map((m) => `<small>${escapeHtml(m)}</small>`).join("<br>")}</td>
           <td>${escapeHtml(item.Data_Meninggal)}</td>
           <td>${escapeHtml(item.Cabang)}</td>
           <td>${escapeHtml(item.Keterangan)}</td>
@@ -515,7 +538,7 @@ const Page = () => {
         </div>
 
         <section className="mb-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="sm:col-span-2 lg:col-span-1">
               <label className="mb-1.5 block text-xs font-semibold text-slate-600" htmlFor="search">
                 Cari data
@@ -623,38 +646,45 @@ const Page = () => {
               </select>
             </div>
 
-            <div className="flex flex-col justify-end gap-2 sm:flex-row lg:col-span-1">
-              <div className="flex-1">
-                <label className="mb-1.5 block text-xs font-semibold text-slate-600" htmlFor="status">
-                  Status
-                </label>
-                <select
-                  id="status"
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className="w-full rounded-xl border-slate-200 bg-slate-50 p-2 text-sm focus:border-teal-500 focus:ring-teal-500"
+          </div>
+
+          <div className="mt-4 flex flex-col gap-3 border-t border-slate-100 pt-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-xs font-semibold text-slate-500">Status:</span>
+              {[
+                { value: "Terima", label: "Sudah diterima" },
+                { value: "Belum", label: "Belum diterima" },
+                { value: "Semua", label: "Semua" },
+              ].map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setFilterStatus(option.value)}
+                  className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ring-1 ${
+                    filterStatus === option.value
+                      ? "bg-teal-600 text-white shadow-sm ring-teal-600"
+                      : "bg-white text-slate-600 ring-slate-200 hover:bg-teal-50 hover:text-teal-700"
+                  }`}
                 >
-                  <option value="Semua">Semua</option>
-                  <option value="Terima">Diterimakan</option>
-                  <option value="Belum">Belum</option>
-                </select>
-              </div>
-              <div className="flex items-end gap-2">
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                onClick={handlePrint}
+                className="h-[38px] rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
+              >
+                <FaPrint className="mr-2" /> Cetak
+              </Button>
+              {cekRole === "SUPERADMIN" && (
                 <Button
-                  onClick={handlePrint}
-                  className="h-[38px] rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
+                  onClick={() => setShowPopup(true)}
+                  className="h-[38px] rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
                 >
-                  <FaPrint className="mr-2" /> Cetak
+                  Kwitansi
                 </Button>
-                {cekRole === "SUPERADMIN" && (
-                  <Button
-                    onClick={() => setShowPopup(true)}
-                    className="h-[38px] rounded-xl bg-emerald-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700"
-                  >
-                    Kwitansi
-                  </Button>
-                )}
-              </div>
+              )}
             </div>
           </div>
         </section>
@@ -699,11 +729,13 @@ const Page = () => {
                 <div className="space-y-4 p-4">
                   <Field icon={<FaUserTie />} label="Data Pelapor">
                     <p className="font-semibold text-slate-800">
-                      {item.Data_Pelapor?.nama || "-"}
+                      {item.Pelapor?.nama || "-"}
                     </p>
-                    <p className="text-xs text-slate-500">
-                      NPA {item.Data_Pelapor?.npa || "-"} · {item.Data_Pelapor?.jam || "-"}
-                    </p>
+                    {(item.Pelapor?.meta || []).map((line, i) => (
+                      <p key={i} className="mt-0.5 text-xs text-slate-500">
+                        {line}
+                      </p>
+                    ))}
                   </Field>
 
                   <div className="border-t border-slate-100 pt-3">
@@ -804,17 +836,13 @@ const Page = () => {
                       </td>
                       <td className="px-4 py-3 align-top">
                         <p className="font-semibold text-slate-800">
-                          {item.Data_Pelapor?.nama || "-"}
+                          {item.Pelapor?.nama || "-"}
                         </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          NPA {item.Data_Pelapor?.npa || "-"}
-                        </p>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
-                          <FaCalendarAlt /> {item.Data_Pelapor?.tanggal || "-"}
-                        </p>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-400">
-                          <FaClock /> {item.Data_Pelapor?.jam || "-"}
-                        </p>
+                        {(item.Pelapor?.meta || []).map((line, i) => (
+                          <p key={i} className="mt-0.5 text-xs text-slate-500">
+                            {line}
+                          </p>
+                        ))}
                       </td>
                       <td className="whitespace-pre-line px-4 py-3 align-top font-medium text-slate-800">
                         {item.Data_Meninggal}
