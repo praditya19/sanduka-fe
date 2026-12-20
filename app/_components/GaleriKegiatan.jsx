@@ -10,7 +10,8 @@ import {
   FaExclamationCircle,
   FaCalendarAlt, FaEye, FaArrowRight,
   FaCamera, FaMapMarkerAlt, FaSyncAlt, FaSpinner,
-  FaExternalLinkAlt, FaInfoCircle, FaUserCheck, FaEdit, FaUser
+  FaExternalLinkAlt, FaInfoCircle, FaUserCheck, FaEdit, FaUser,
+  FaChevronLeft, FaChevronRight
 } from "react-icons/fa";
 import EventStatistikBatang from "./EventStatistikBatang";
 import "swiper/css";
@@ -126,6 +127,8 @@ const GaleriKegiatan = () => {
   const [rollDetik, setRollDetik] = useState(3);
 
   const [videoDashboards, setVideoDashboards] = useState([]);
+  const nonEventPrevRef = useRef(null);
+  const nonEventNextRef = useRef(null);
 
   const [showAllEventsPopup, setShowAllEventsPopup] = useState(false);
   const [showEventDetailPopup, setShowEventDetailPopup] = useState(false);
@@ -247,6 +250,11 @@ const GaleriKegiatan = () => {
 
   const getImageUrl = (item) => {
     if (!item) return null;
+    // Endpoint foto lebih ringan daripada menyisipkan base64 besar di HTML/JSON.
+    if (item.id) {
+      const base = GlobalApi.BASE_URL || "https://sb.pgrikabupatenjepara.com";
+      return `${base}/api/sidebar-gallery/${item.id}/photo`;
+    }
     const photo = item.photo || item.photoUrl;
     if (!photo) return null;
 
@@ -588,37 +596,64 @@ const GaleriKegiatan = () => {
                 ))}
               </Swiper>
             ) : (
-              <div className="w-full">
+              <div className="relative w-full">
+                <button
+                  ref={nonEventPrevRef}
+                  type="button"
+                  aria-label="Gambar sebelumnya"
+                  className="absolute left-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-teal-700 shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:bg-white hover:scale-105 sm:left-4"
+                >
+                  <FaChevronLeft className="text-xl" />
+                </button>
+                <button
+                  ref={nonEventNextRef}
+                  type="button"
+                  aria-label="Gambar berikutnya"
+                  className="absolute right-2 top-1/2 z-20 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-teal-700 shadow-lg ring-1 ring-black/5 backdrop-blur transition hover:bg-white hover:scale-105 sm:right-4"
+                >
+                  <FaChevronRight className="text-xl" />
+                </button>
+
                 <Swiper
                   modules={[Navigation, Pagination, Autoplay]}
                   spaceBetween={0}
                   slidesPerView={1}
-                  navigation={true}
+                  onBeforeInit={(swiper) => {
+                    if (swiper.params.navigation) {
+                      swiper.params.navigation.prevEl = nonEventPrevRef.current;
+                      swiper.params.navigation.nextEl = nonEventNextRef.current;
+                    }
+                  }}
+                  navigation={{
+                    prevEl: nonEventPrevRef.current,
+                    nextEl: nonEventNextRef.current,
+                  }}
                   pagination={{ clickable: true }}
-                  loop={true}
+                  loop={items.length > 1}
                   autoplay={{
                     delay: Math.max(1, rollDetik) * 1000,
                     disableOnInteraction: false,
                     pauseOnMouseEnter: true,
                   }}
                   speed={600}
-                  className="w-full !pb-12"
+                  className="w-full !pb-12 gallery-non-event"
                 >
-                  {displayItems.map((item) => (
+                  {displayItems.map((item, index) => (
                     <SwiperSlide
-                      key={item.id}
+                      key={`${item.id}-${index}`}
                       className="flex flex-col items-center pb-4"
                     >
-                      <div className="group relative w-full h-[300px] sm:h-[400px] md:h-[500px] lg:h-[600px]">
-                        <Image
+                      <div className="group relative w-full h-[300px] sm:h-[400px] md:h-[500px] lg:h-[600px] bg-slate-200">
+                        <img
                           src={item.imageUrl}
                           alt={stripHtml(item.deskripsi) || "Gallery image"}
-                          fill
-                          unoptimized={true}
-                          sizes="100vw"
-                          className="object-cover transition-transform duration-500 group-hover:scale-[1.02]"
-                          priority={true}
-                          quality={90}
+                          className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
+                          loading={index === 0 ? "eager" : "lazy"}
+                          decoding="async"
+                          onError={(e) => {
+                            e.target.onerror = null;
+                            e.target.src = "/placeholder-image.jpg";
+                          }}
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"></div>
 
