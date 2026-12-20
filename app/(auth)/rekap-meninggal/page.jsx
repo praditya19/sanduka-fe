@@ -460,7 +460,11 @@ const Page = () => {
 
   const header = (
     <header className="fixed inset-x-0 top-0 z-50 bg-gradient-to-r from-teal-700 to-emerald-700 text-white shadow-lg">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
+      <div
+        className={`flex w-full items-center justify-between px-4 py-3 sm:px-6 lg:px-8 ${
+          isSidebarOpen ? "md:pl-[17rem]" : "md:pl-6"
+        } pl-12`}
+      >
         <div className="flex items-center gap-3">
           <button
             onClick={() => router.back()}
@@ -517,8 +521,8 @@ const Page = () => {
       <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} />
 
       <main
-        className={`mx-auto max-w-7xl px-3 pb-10 transition-all duration-300 sm:px-6 ${
-          isSidebarOpen ? "md:ml-64" : "ml-0"
+        className={`box-border w-full px-3 pb-10 pt-2 sm:px-6 lg:px-8 ${
+          isSidebarOpen ? "md:pl-[17rem]" : ""
         }`}
       >
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
