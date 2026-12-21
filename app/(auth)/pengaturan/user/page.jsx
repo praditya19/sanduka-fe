@@ -10,6 +10,7 @@ import {
   faEdit,
   faEye,
   faEyeSlash,
+  faClock,
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { faTimes } from "@fortawesome/free-solid-svg-icons";
@@ -35,6 +36,88 @@ const phoneNumberForLink = (phoneNumber) => {
     : phoneNumber;
   return encodeURIComponent(formatted);
 };
+
+// Format timestamp login lengkap dalam WIB (UTC+7): DD-MM-YYYY HH:mm:ss WIB
+// Nilai dari backend berupa waktu UTC (LocalDateTime server), baik array maupun string.
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+
+const parseLogTimestampAsUtc = (value) => {
+  if (!value) return null;
+  if (Array.isArray(value)) {
+    const [y, m, d, h = 0, mi = 0, s = 0] = value;
+    return new Date(Date.UTC(y, (m || 1) - 1, d || 1, h, mi, s));
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (/(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+      const zoned = new Date(trimmed);
+      return isNaN(zoned.getTime()) ? null : zoned;
+    }
+    const plain = trimmed.match(
+      /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/,
+    );
+    if (plain) {
+      return new Date(
+        Date.UTC(
+          Number(plain[1]),
+          Number(plain[2]) - 1,
+          Number(plain[3]),
+          Number(plain[4]),
+          Number(plain[5]),
+          Number(plain[6] || 0),
+        ),
+      );
+    }
+  }
+  const parsed = new Date(value);
+  return isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const formatLogTimestamp = (value) => {
+  const utcDate = parseLogTimestampAsUtc(value);
+  if (!utcDate || isNaN(utcDate.getTime())) return "-";
+  const wib = new Date(utcDate.getTime() + WIB_OFFSET_MS);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${pad(wib.getUTCDate())}-${pad(wib.getUTCMonth() + 1)}-${wib.getUTCFullYear()} ${pad(wib.getUTCHours())}:${pad(wib.getUTCMinutes())}:${pad(wib.getUTCSeconds())} WIB`;
+};
+
+// Tampilan log login terakhir yang modern dengan penanda WIB
+const LogTime = ({ value, className = "" }) => {
+  const formatted = formatLogTimestamp(value);
+  const hasLog = formatted !== "-";
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${
+        hasLog
+          ? "bg-sky-50 text-sky-700 ring-sky-100"
+          : "bg-slate-100 text-slate-400 ring-slate-200"
+      } ${className}`}
+      title={hasLog ? `Login terakhir: ${formatted}` : "Belum ada log login"}
+    >
+      <FontAwesomeIcon icon={faClock} className="h-3 w-3 shrink-0" />
+      {hasLog ? formatted : "Belum ada log"}
+    </span>
+  );
+};
+
+// Tanda ON hijau bila akun sedang aktif, OFF abu-abu bila tidak
+const OnlineBadge = ({ online }) => (
+  <span
+    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+      online
+        ? "bg-green-100 text-green-700 border-green-300"
+        : "bg-slate-100 text-slate-500 border-slate-200"
+    }`}
+    title={online ? "Akun sedang aktif" : "Akun sedang tidak aktif"}
+  >
+    <span
+      className={`h-2 w-2 rounded-full ${
+        online ? "bg-green-500" : "bg-slate-400"
+      }`}
+    />
+    {online ? "On" : "Off"}
+  </span>
+);
 
 const NotificationPopup = ({ type, message, onClose }) => {
   useEffect(() => {
@@ -746,14 +829,14 @@ const Page = () => {
             isSidebarOpen ? "ml-64" : "ml-0"
           }`}
         >
-          <div className="min-h-screen bg-gray-50 p-4 md:p-6">
-            <nav className="ml-6 mt-12">
-              <ul className="flex flex-wrap space-x-4 md:space-x-6">
+          <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-slate-100 p-3 sm:p-4 md:p-6">
+            <nav className="px-1 sm:px-2 mt-12">
+              <ul className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white/90 p-2 shadow-sm backdrop-blur">
                 {["SUPERADMIN", "ADMIN"].includes(sessionStorage.getItem("role")) && (
                   <li>
                     <Link
                       href="/pengaturan/user"
-                      className="text-gray-700 hover:text-teal-600"
+                      className="inline-flex items-center rounded-xl bg-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-700"
                     >
                       User
                     </Link>
@@ -764,7 +847,7 @@ const Page = () => {
                   <li>
                     <Link
                       href="/pengaturan/tambah"
-                      className="text-gray-700 hover:text-teal-600"
+                      className="inline-flex items-center rounded-xl px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                     >
                       Tambah Cabang
                     </Link>
@@ -773,7 +856,7 @@ const Page = () => {
                 <li>
                   <Link
                     href="/pengaturan/unit-kerja"
-                    className="text-gray-700 hover:text-teal-600"
+                    className="inline-flex items-center rounded-xl px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                   >
                     Unit Kerja
                   </Link>
@@ -782,7 +865,7 @@ const Page = () => {
                   <li>
                     <Link
                       href="/pengaturan/backup-data"
-                      className="text-gray-700 hover:text-teal-600"
+                      className="inline-flex items-center rounded-xl px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                     >
                       Backup Data
                     </Link>
@@ -792,7 +875,7 @@ const Page = () => {
                   <li>
                     <Link
                       href="/pengaturan/create-editor"
-                      className="text-gray-700 hover:text-teal-600"
+                      className="inline-flex items-center rounded-xl px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                     >
                       Tambah Editor
                     </Link>
@@ -800,18 +883,23 @@ const Page = () => {
                 )}
               </ul>
             </nav>
-            <main className="w-full p-3 md:p-6 bg-white shadow-lg rounded-lg mt-4">
+            <main className="w-full p-4 md:p-6 bg-white shadow-xl shadow-slate-200/60 rounded-3xl border border-slate-200/80 mt-4">
 {sessionStorage.getItem("role") !== "USER" && (
 <>
-              <div className="mb-4 border-b border-gray-200">
-                <div className="flex flex-wrap gap-2 mb-2">
+              <div className="mb-5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-teal-600">Pengaturan</p>
+                <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900 md:text-2xl">Manajemen Pengguna</h1>
+                <p className="mt-1 text-sm text-slate-500">Kelola akun pengguna, admin cabang, editor, dan super admin.</p>
+              </div>
+              <div className="mb-6 rounded-2xl bg-slate-100/90 p-1.5">
+                <div className="flex flex-wrap gap-1.5">
                   {sessionStorage.getItem("role") !== "ADMIN" && (
                     <>
                   <button
-                    className={`px-4 py-2 text-sm font-bold border-b-2 transition ${
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                       activeRoleTab === "SUPERADMIN"
-                        ? "border-teal-600 text-teal-700 bg-teal-50/50"
-                        : "border-transparent text-gray-500 hover:text-gray-700"
+                        ? "bg-white text-teal-700 shadow-sm ring-1 ring-slate-200"
+                        : "text-slate-500 hover:bg-white/70 hover:text-slate-800"
                     }`}
                     onClick={() => {
                       setActiveRoleTab("SUPERADMIN");
@@ -822,10 +910,10 @@ const Page = () => {
                     Super Admin
                   </button>
                   <button
-                    className={`px-4 py-2 text-sm font-bold border-b-2 transition ${
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                       activeRoleTab === "ADMIN"
-                        ? "border-teal-600 text-teal-700 bg-teal-50/50"
-                        : "border-transparent text-gray-500 hover:text-gray-700"
+                        ? "bg-white text-teal-700 shadow-sm ring-1 ring-slate-200"
+                        : "text-slate-500 hover:bg-white/70 hover:text-slate-800"
                     }`}
                     onClick={() => {
                       setActiveRoleTab("ADMIN");
@@ -836,10 +924,10 @@ const Page = () => {
                     Admin Cabang
                   </button>
                   <button
-                    className={`px-4 py-2 text-sm font-bold border-b-2 transition ${
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                       activeRoleTab === "EDITOR"
-                        ? "border-teal-600 text-teal-700 bg-teal-50/50"
-                        : "border-transparent text-gray-500 hover:text-gray-700"
+                        ? "bg-white text-teal-700 shadow-sm ring-1 ring-slate-200"
+                        : "text-slate-500 hover:bg-white/70 hover:text-slate-800"
                     }`}
                     onClick={() => {
                       setActiveRoleTab("EDITOR");
@@ -854,10 +942,10 @@ const Page = () => {
                   {(sessionStorage.getItem("role") === "SUPERADMIN" ||
                     sessionStorage.getItem("role") === "ADMIN") && (
                   <button
-                    className={`px-4 py-2 text-sm font-bold border-b-2 transition ${
+                    className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                       activeRoleTab === "USER"
-                        ? "border-teal-600 text-teal-700 bg-teal-50/50"
-                        : "border-transparent text-gray-500 hover:text-gray-700"
+                        ? "bg-white text-teal-700 shadow-sm ring-1 ring-slate-200"
+                        : "text-slate-500 hover:bg-white/70 hover:text-slate-800"
                     }`}
                     onClick={() => {
                       setActiveRoleTab("USER");
@@ -873,12 +961,24 @@ const Page = () => {
 
               {activeRoleTab === "USER" ? (
                 <div>
-                  <h3 className="text-base md:text-base font-bold mb-2">
-                    Data User
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+                  <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
                     <div>
-                      <Label className="block text-sm font-medium text-gray-600 mb-1">
+                      <h3 className="text-lg font-bold text-slate-900">
+                        Data User
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Daftar akun pengguna beserta log login terakhir (WIB).
+                      </p>
+                    </div>
+                    {!userLoading && (
+                      <span className="inline-flex w-fit items-center rounded-full bg-teal-50 px-3 py-1 text-[11px] font-bold text-teal-700 ring-1 ring-inset ring-teal-100">
+                        {userTotalEntries} akun
+                      </span>
+                    )}
+                  </div>
+                  <div className="mb-4 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div>
+                      <Label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Filter Cabang
                       </Label>
                       {sessionStorage.getItem("role") === "ADMIN" ? (
@@ -886,11 +986,11 @@ const Page = () => {
                           type="text"
                           value={userCabang}
                           readOnly
-                          className="p-2 border rounded-lg w-full bg-gray-100 shadow-sm"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-100 px-3 py-2.5 text-sm text-slate-600 shadow-sm outline-none"
                         />
                       ) : (
                       <select
-                        className="p-2 border rounded-lg w-full bg-white shadow-sm"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                         value={userCabang}
                         onChange={handleUserCabangChange}
                       >
@@ -908,11 +1008,11 @@ const Page = () => {
                       )}
                     </div>
                     <div>
-                      <Label className="block text-sm font-medium text-gray-600 mb-1">
+                      <Label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Filter Unit Kerja
                       </Label>
                       <select
-                        className="p-2 border rounded-lg w-full bg-white shadow-sm"
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                         value={userUnitKerja}
                         onChange={handleUserUnitKerjaChange}
                       >
@@ -925,31 +1025,31 @@ const Page = () => {
                       </select>
                     </div>
                     <div>
-                      <Label className="block text-sm font-medium text-gray-600 mb-1">
+                      <Label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                         Cari Nama / NPA
                       </Label>
                       <div className="relative">
                         <input
                           type="text"
                           placeholder="Cari nama atau NPA..."
-                          className="p-2 pl-9 border rounded-lg w-full bg-white shadow-sm"
+                          className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                           value={userSearch}
                           onChange={handleUserSearch}
                         />
                         <FontAwesomeIcon
                           icon={faMagnifyingGlass}
-                          className="absolute left-3 top-3 w-4 h-4 text-gray-500"
+                          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                         />
                       </div>
                     </div>
-                    <div className="flex items-end">
-                      <div className="flex items-center space-x-2">
-                        <Label htmlFor="userEntries" className="mr-1">
-                          Show
-                        </Label>
+                    <div>
+                      <Label htmlFor="userEntries" className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        Tampilkan
+                      </Label>
+                      <div className="flex items-center gap-2">
                         <select
                           id="userEntries"
-                          className="border rounded p-2"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                           value={userEntries}
                           onChange={handleUserEntriesChange}
                         >
@@ -957,67 +1057,78 @@ const Page = () => {
                           <option value="25">25</option>
                           <option value="50">50</option>
                         </select>
-                        <span>entries</span>
+                        <span className="whitespace-nowrap text-xs text-slate-500">entri</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="hidden md:block overflow-x-auto">
-                    <table className="w-full divide-y divide-gray-200">
-                      <thead>
-                        <tr className="bg-gray-50">
-                          <th className="p-2 md:p-3 border text-left">No</th>
-                          <th className="p-2 md:p-3 border text-left">Nama</th>
-                          <th className="p-2 md:p-3 border text-left">Cabang</th>
-                          <th className="p-2 md:p-3 border text-left">Unit Kerja</th>
-                          <th className="p-2 md:p-3 border text-left">NPA</th>
-                          <th className="p-2 md:p-3 border text-left">Email</th>
-                          <th className="p-2 md:p-3 border text-center">Password</th>
-                          <th className="p-2 md:p-3 border text-center">Action</th>
+                  <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200">
+                    <table className="w-full min-w-[980px] divide-y divide-slate-100 text-left text-sm">
+                      <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        <tr>
+                          <th className="px-4 py-3.5 text-center w-14">No</th>
+                          <th className="px-4 py-3.5">Nama</th>
+                          <th className="px-4 py-3.5">Cabang</th>
+                          <th className="px-4 py-3.5">Unit Kerja</th>
+                          <th className="px-4 py-3.5">NPA</th>
+                          <th className="px-4 py-3.5">Email</th>
+                          <th className="px-4 py-3.5">Log Terakhir</th>
+                          <th className="px-4 py-3.5 text-center">Password</th>
+                          <th className="px-4 py-3.5 text-center">Aksi</th>
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody className="divide-y divide-slate-100 bg-white">
                         {userLoading ? (
-                          <tr>
-                            <td colSpan="8" className="p-4 text-center">
-                              Memuat data...
-                            </td>
-                          </tr>
+                          Array.from({ length: 4 }, (_, i) => (
+                            <tr key={i} className="animate-pulse">
+                              <td colSpan="9" className="px-4 py-4">
+                                <div className="h-4 w-full rounded bg-slate-100" />
+                              </td>
+                            </tr>
+                          ))
                         ) : userList.length > 0 ? (
                           userList.map((item, index) => (
-                            <tr key={item.id || index} className="bg-white">
-                              <td className="p-2 md:p-3 border text-center">
+                            <tr key={item.id || index} className="transition hover:bg-slate-50/80">
+                              <td className="px-4 py-3.5 text-center text-xs font-semibold text-slate-400">
                                 {index + 1 + userPage * userEntries}
                               </td>
-                              <td className="p-2 md:p-3 border">{item.namaLengkap || "-"}</td>
-                              <td className="p-2 md:p-3 border">{item.cabang || "-"}</td>
-                              <td className="p-2 md:p-3 border">{item.unitKerja || "-"}</td>
-                              <td className="p-2 md:p-3 border">{item.npaPgri || "-"}</td>
-                              <td className="p-2 md:p-3 border">{item.email || "-"}</td>
-                              <td className="p-2 md:p-3 border text-center">
+                              <td className="px-4 py-3.5">
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                  <span className="font-semibold text-slate-800">{item.namaLengkap || "-"}</span>
+                                  <OnlineBadge online={item.online === true} />
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5 text-sm text-slate-600">{item.cabang || "-"}</td>
+                              <td className="px-4 py-3.5 text-sm text-slate-600">{item.unitKerja || "-"}</td>
+                              <td className="px-4 py-3.5 text-sm text-slate-600">{item.npaPgri || "-"}</td>
+                              <td className="max-w-[190px] truncate px-4 py-3.5 text-sm text-slate-600" title={item.email || ""}>{item.email || "-"}</td>
+                              <td className="px-4 py-3.5">
+                                <LogTime value={item.lastLogin} />
+                              </td>
+                              <td className="px-4 py-3.5 text-center">
                                 {item.passwordNew ? (
                                   <button
                                     type="button"
                                     onClick={() => handleCopyPassword(item.passwordNew)}
-                                    className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
+                                    className="max-w-[130px] truncate rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-700"
                                     title="Klik untuk menyalin password"
                                   >
                                     {item.passwordNew}
                                   </button>
                                 ) : (
                                   <span
-                                    className="text-gray-400"
+                                    className="text-slate-400"
                                     title="Password belum tersedia. Atur lewat tombol Edit."
                                   >
                                     -
                                   </span>
                                 )}
                               </td>
-                              <td className="p-2 md:p-3 border text-center">
-                                <div className="flex space-x-2 justify-center">
+                              <td className="px-4 py-3.5">
+                                <div className="flex items-center justify-center gap-2">
                                   {["SUPERADMIN", "ADMIN"].includes(sessionStorage.getItem("role")) && (
                                     <button
-                                      className="bg-blue-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-blue-600"
+                                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition hover:bg-blue-100"
                                       onClick={() => handleEditUserClick(item)}
                                       title="Edit User"
                                     >
@@ -1031,14 +1142,14 @@ const Page = () => {
                                       )}`}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="bg-green-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-green-600"
+                                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100"
                                       title="Hubungi via WhatsApp"
                                     >
                                       <FontAwesomeIcon icon={faWhatsapp} />
                                     </a>
                                   ) : (
                                     <span
-                                      className="bg-gray-300 text-white px-2 py-2 rounded-lg cursor-not-allowed"
+                                      className="inline-flex h-9 w-9 cursor-not-allowed items-center justify-center rounded-xl bg-slate-100 text-slate-300"
                                       title="Nomor HP tidak tersedia"
                                     >
                                       <FontAwesomeIcon icon={faWhatsapp} />
@@ -1050,7 +1161,7 @@ const Page = () => {
                           ))
                         ) : (
                           <tr>
-                            <td colSpan="8" className="p-4 text-center">
+                            <td colSpan="9" className="px-4 py-12 text-center text-sm text-slate-400">
                               No data found
                             </td>
                           </tr>
@@ -1059,49 +1170,88 @@ const Page = () => {
                     </table>
                   </div>
 
-                  <div className="md:hidden space-y-2">
+                  <div className="space-y-3 md:hidden">
                     {userLoading ? (
-                      <div className="p-4 text-center border rounded-lg">Memuat data...</div>
+                      Array.from({ length: 4 }, (_, i) => (
+                        <div key={i} className="h-20 animate-pulse rounded-2xl bg-slate-100" />
+                      ))
                     ) : userList.length > 0 ? (
                       userList.map((item, index) => (
                         <details
                           key={item.id || index}
-                          className="border rounded-lg bg-white shadow-sm"
+                          className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition open:shadow-md"
                         >
-                          <summary className="flex cursor-pointer items-center justify-between gap-2 p-3 text-sm font-medium">
-                            <span className="truncate">
-                              {index + 1 + userPage * userEntries}. {item.namaLengkap || "-"} ({item.npaPgri || "-"})
-                            </span>
-                            <span className="text-xs text-gray-500 shrink-0">Detail</span>
-                          </summary>
-                          <div className="border-t p-3 text-sm space-y-1">
-                            <div><span className="text-gray-500">Cabang: </span>{item.cabang || "-"}</div>
-                            <div><span className="text-gray-500">Unit Kerja: </span>{item.unitKerja || "-"}</div>
-                            <div><span className="text-gray-500">NPA: </span>{item.npaPgri || "-"}</div>
-                            <div><span className="text-gray-500">Email: </span>{item.email || "-"}</div>
-                            <div>
-                              <span className="text-gray-500">Password: </span>
-                              {item.passwordNew ? (
-                                <button
-                                  type="button"
-                                  onClick={() => handleCopyPassword(item.passwordNew)}
-                                  className="text-blue-600 hover:text-blue-800 hover:underline font-medium"
-                                  title="Klik untuk menyalin password"
-                                >
-                                  {item.passwordNew}
-                                </button>
-                              ) : (
-                                <span className="text-gray-400">-</span>
-                              )}
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-[11px] font-bold text-teal-700">
+                                  {index + 1 + userPage * userEntries}
+                                </span>
+                                <p className="truncate text-sm font-semibold text-slate-800">
+                                  {item.namaLengkap || "-"}
+                                </p>
+                                <OnlineBadge online={item.online === true} />
+                              </div>
+                              <p className="mt-1 truncate text-xs text-slate-500">
+                                {item.npaPgri || "-"} · {item.email || "-"}
+                              </p>
                             </div>
-                            <div className="flex space-x-2 pt-2">
+                            <span className="shrink-0 rounded-lg bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-500 transition group-open:bg-teal-50 group-open:text-teal-700">
+                              Detail
+                            </span>
+                          </summary>
+                          <div className="space-y-3 border-t border-slate-100 p-4 text-sm">
+                            <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                              <div>
+                                <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Cabang</dt>
+                                <dd className="mt-0.5 text-slate-700">{item.cabang || "-"}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Unit Kerja</dt>
+                                <dd className="mt-0.5 text-slate-700">{item.unitKerja || "-"}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">NPA</dt>
+                                <dd className="mt-0.5 text-slate-700">{item.npaPgri || "-"}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Email</dt>
+                                <dd className="mt-0.5 break-all text-slate-700">{item.email || "-"}</dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Password</dt>
+                                <dd className="mt-0.5">
+                                  {item.passwordNew ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleCopyPassword(item.passwordNew)}
+                                      className="max-w-full truncate rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-700"
+                                      title="Klik untuk menyalin password"
+                                    >
+                                      {item.passwordNew}
+                                    </button>
+                                  ) : (
+                                    <span className="text-slate-400">-</span>
+                                  )}
+                                </dd>
+                              </div>
+                              <div>
+                                <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Status</dt>
+                                <dd className="mt-0.5"><OnlineBadge online={item.online === true} /></dd>
+                              </div>
+                            </dl>
+                            <div>
+                              <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">Log Terakhir</p>
+                              <LogTime value={item.lastLogin} />
+                            </div>
+                            <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
                               {["SUPERADMIN", "ADMIN"].includes(sessionStorage.getItem("role")) && (
                                 <button
-                                  className="bg-blue-500 text-white px-3 py-2 rounded-lg shadow-md hover:bg-blue-600"
+                                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
                                   onClick={() => handleEditUserClick(item)}
                                   title="Edit User"
                                 >
-                                  <FontAwesomeIcon icon={faEdit} />
+                                  <FontAwesomeIcon icon={faEdit} /> Edit
                                 </button>
                               )}
                               {item.nomorHp ? (
@@ -1109,17 +1259,17 @@ const Page = () => {
                                   href={`https://wa.me/${phoneNumberForLink(item.nomorHp)}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="bg-green-500 text-white px-3 py-2 rounded-lg shadow-md hover:bg-green-600"
+                                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100"
                                   title="Hubungi via WhatsApp"
                                 >
-                                  <FontAwesomeIcon icon={faWhatsapp} />
+                                  <FontAwesomeIcon icon={faWhatsapp} /> WhatsApp
                                 </a>
                               ) : (
                                 <span
-                                  className="bg-gray-300 text-white px-3 py-2 rounded-lg cursor-not-allowed"
+                                  className="inline-flex flex-1 cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-bold text-slate-400"
                                   title="Nomor HP tidak tersedia"
                                 >
-                                  <FontAwesomeIcon icon={faWhatsapp} />
+                                  <FontAwesomeIcon icon={faWhatsapp} /> WhatsApp
                                 </span>
                               )}
                             </div>
@@ -1127,34 +1277,40 @@ const Page = () => {
                         </details>
                       ))
                     ) : (
-                      <div className="p-4 text-center border rounded-lg">No data found</div>
+                      <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-400">
+                        No data found
+                      </div>
                     )}
                   </div>
 
-                  <div className="flex flex-col md:flex-row justify-between text-sm mt-4 items-center space-y-2 md:space-y-0">
-                    <span className="text-center md:text-left">
+                  <div className="mt-5 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500 sm:flex-row">
+                    <span className="text-center sm:text-left">
                       Showing{" "}
                       {userTotalEntries === 0 ? 0 : userPage * userEntries + 1} to{" "}
                       {Math.min((userPage + 1) * userEntries, userTotalEntries)} of{" "}
                       {userTotalEntries} entries
                     </span>
-                    <div className="flex space-x-2">
+                    <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleUserPageChange(userPage - 1)}
-                        className={`px-3 py-1 border text-sm rounded ${
-                          userPage === 0 ? "bg-gray-300" : "bg-white"
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                          userPage === 0
+                            ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                         }`}
                         disabled={userPage === 0}
                       >
                         Previous
                       </button>
-                      <span className="px-3 py-1 border text-sm rounded bg-white">
+                      <span className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">
                         {userTotalPages === 0 ? 0 : userPage + 1} / {userTotalPages}
                       </span>
                       <button
                         onClick={() => handleUserPageChange(userPage + 1)}
-                        className={`px-3 py-1 border text-sm rounded ${
-                          userPage >= userTotalPages - 1 ? "bg-gray-300" : "bg-white"
+                        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                          userPage >= userTotalPages - 1
+                            ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                         }`}
                         disabled={userPage >= userTotalPages - 1}
                       >
@@ -1165,114 +1321,126 @@ const Page = () => {
                 </div>
               ) : (
               <>
-              <div className="mb-2">
-                <h3 className="text-base md:text-base font-bold mb-2">
-                  {activeRoleTab === "SUPERADMIN"
-                    ? "Data Super Admin"
-                    : activeRoleTab === "EDITOR"
-                    ? "Data Editor"
-                    : "Data Pengurus Cabang (Admin)"}
-                </h3>
-                <div className="flex flex-col md:flex-row justify-between mb-4 space-y-4 md:space-y-0">
-                  <div className="flex items-center  space-x-2">
-                    <Label htmlFor="entries" className="mr-2">
-                      Show
-                    </Label>
-                    <select
-                      id="entries"
-                      className="border rounded p-1"
-                      onChange={handleEntriesChange}
-                    >
-                      <option value="10">10</option>
-                      <option value="25">25</option>
-                      <option value="50">50</option>
-                    </select>
-                    <span className="ml-2">entries</span>
-                  </div>
-                  {sessionStorage.getItem("role") === "SUPERADMIN" && (
-                    <Button
-                      className="bg-blue-500 hover:bg-blue-600 text-white text-xs px-4 py-2 rounded"
-                      onClick={handleAddUserClick}
-                    >
-                      {activeRoleTab === "SUPERADMIN"
-                        ? "Tambah Super Admin"
-                        : activeRoleTab === "EDITOR"
-                        ? "Tambah Editor"
-                        : "Tambah Admin"}
-                    </Button>
-                  )}
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h3 className="text-lg font-bold text-slate-900">
+                    {activeRoleTab === "SUPERADMIN"
+                      ? "Data Super Admin"
+                      : activeRoleTab === "EDITOR"
+                      ? "Data Editor"
+                      : "Data Pengurus Cabang (Admin)"}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Kelola akun {activeRoleTab === "SUPERADMIN" ? "super admin" : activeRoleTab === "EDITOR" ? "editor" : "admin cabang"} dan pantau log login terakhir (WIB).
+                  </p>
                 </div>
-                <div className="relative mb-4">
+                {sessionStorage.getItem("role") === "SUPERADMIN" && (
+                  <Button
+                    className="inline-flex w-fit items-center justify-center rounded-xl bg-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-teal-700"
+                    onClick={handleAddUserClick}
+                  >
+                    {activeRoleTab === "SUPERADMIN"
+                      ? "Tambah Super Admin"
+                      : activeRoleTab === "EDITOR"
+                      ? "Tambah Editor"
+                      : "Tambah Admin"}
+                  </Button>
+                )}
+              </div>
+              <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2 text-sm text-slate-600">
+                  <Label htmlFor="entries" className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Tampilkan
+                  </Label>
+                  <select
+                    id="entries"
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                    onChange={handleEntriesChange}
+                  >
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                  </select>
+                  <span className="text-xs text-slate-500">entri</span>
+                </div>
+                <div className="relative w-full sm:max-w-xs">
                   <input
                     type="text"
-                    placeholder="Search..."
-                    className="p-2 pl-10 border rounded max-w-sm w-full"
+                    placeholder="Cari..."
+                    className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-700 shadow-sm outline-none transition focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                     onChange={handleSearchChange}
                   />
                   <FontAwesomeIcon
                     icon={faMagnifyingGlass}
-                    className="absolute left-3 top-2.5 w-5 h-5 text-gray-500"
+                    className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                   />
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead>
-                    <tr className="bg-gray-50">
-                      <th className="p-2 md:p-3 border text-left">No</th>
-                      <th className="p-2 md:p-3 border hidden md:table-cell">
+              <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="min-w-full divide-y divide-slate-100 text-left text-sm">
+                  <thead className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3.5 text-center w-14">No</th>
+                      <th className="px-4 py-3.5 hidden md:table-cell">
                         Cabang
                       </th>
-                      <th className="p-2 md:p-3 border hidden md:table-cell">
+                      <th className="px-4 py-3.5 hidden md:table-cell">
                         Nama
                       </th>
-                      <th className="p-2 md:p-3 border hidden md:table-cell">
-                        NPA PGri
+                      <th className="px-4 py-3.5 hidden md:table-cell">
+                        NPA PGRI
                       </th>
-                      <th className="p-2 md:p-3 border hidden md:table-cell">
+                      <th className="px-4 py-3.5 hidden md:table-cell">
                         No HP
                       </th>
-                      <th className="p-2 md:p-3 border ">Email</th>
+                      <th className="px-4 py-3.5">Email</th>
                       {sessionStorage.getItem("role") === "SUPERADMIN" && (
-                        <th className="p-2 md:p-3 border hidden md:table-cell">
+                        <th className="px-4 py-3.5 hidden md:table-cell text-center">
                           Password
                         </th>
                       )}
-                      <th className="p-2 border text-center">Action</th>
+                      <th className="px-4 py-3.5 hidden md:table-cell">
+                        Log Terakhir
+                      </th>
+                      <th className="px-4 py-3.5 text-center">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100 bg-white">
                     {filteredData.length > 0 ? (
                       filteredData.map((item, index) => {
                         return (
                           <React.Fragment key={item.id}>
-                            <tr className="bg-gray-100">
-                              <td className="p-2 md:p-3 border text-center">
+                            <tr className="transition hover:bg-slate-50/80">
+                              <td className="px-4 py-3.5 text-center text-xs font-semibold text-slate-400">
                                 {index + 1 + currentPage * entries}
                               </td>
-                              <td className="p-2 md:p-3 border hidden md:table-cell">
+                              <td className="px-4 py-3.5 hidden text-sm text-slate-600 md:table-cell">
                                 {item.cabang}
                               </td>
-                              <td className="p-2 md:p-3 border hidden md:table-cell">
-                                {item.nama}
+                              <td className="px-4 py-3.5 hidden md:table-cell">
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                  <span className="font-semibold text-slate-800">{item.nama}</span>
+                                  <OnlineBadge online={item.online === true} />
+                                </span>
                               </td>
-                              <td className="p-2 md:p-3 border hidden md:table-cell text-center">
+                              <td className="px-4 py-3.5 hidden text-sm text-slate-600 md:table-cell">
                                 {item.npaPgri}
                               </td>
-                              <td className="p-2 md:p-3 border hidden md:table-cell text-center">
+                              <td className="px-4 py-3.5 hidden text-sm text-slate-600 md:table-cell">
                                 {item.noHp}
                               </td>
-                              <td className="p-2 md:p-3 border text-center">
+                              <td className="max-w-[190px] truncate px-4 py-3.5 text-sm text-slate-600" title={item.email || ""}>
                                 {item.email}
                               </td>
                               {sessionStorage.getItem("role") ===
                                 "SUPERADMIN" && (
-                                <td className="p-2 md:p-3 border hidden md:table-cell text-center">
+                                <td className="px-4 py-3.5 hidden text-center md:table-cell">
                                   <span
-                                    className="text-gray-800 font-medium cursor-pointer hover:text-blue-500 transition duration-300"
+                                    className="cursor-pointer rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-700"
                                     onClick={() =>
                                       setShowPassword(!showPassword)
                                     }
+                                    title="Klik untuk tampilkan/sembunyikan password"
                                   >
                                     {showPassword
                                       ? item.passwordNew
@@ -1282,31 +1450,34 @@ const Page = () => {
                                   </span>
                                 </td>
                               )}
-                              <td className="p-2 border text-center">
-                                <div className="flex space-x-2 justify-center">
+                              <td className="px-4 py-3.5 hidden whitespace-nowrap md:table-cell">
+                                <LogTime value={item.lastLogin} />
+                              </td>
+                              <td className="px-4 py-3.5 text-center">
+                                <div className="flex items-center justify-center gap-2">
                                   {!isMobile ? (
                                     <>
                                       {sessionStorage.getItem("role") ===
                                         "SUPERADMIN" && (
                                         <>
-                                          <Button
-                                            className="bg-blue-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 transition ease-in-out duration-150"
+                                          <button
+                                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600 transition hover:bg-blue-100"
                                             onClick={() =>
                                               handleEditAdminClick(item)
                                             }
                                             title="Edit Admin"
                                           >
                                             <FontAwesomeIcon icon={faEdit} />
-                                          </Button>
-                                          <Button
-                                            className="bg-red-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-300 transition ease-in-out duration-150"
+                                          </button>
+                                          <button
+                                            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition hover:bg-rose-100"
                                             onClick={() =>
                                               handleDeleteAdminClick(item.id)
                                             }
                                             title="Hapus Admin"
                                           >
                                             <FontAwesomeIcon icon={faTrash} />
-                                          </Button>
+                                          </button>
                                         </>
                                       )}
                                       <Link
@@ -1315,15 +1486,17 @@ const Page = () => {
                                         )}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="bg-green-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-300 transition ease-in-out duration-150"
+                                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition hover:bg-emerald-100"
+                                        title="Hubungi via WhatsApp"
                                       >
                                         <FontAwesomeIcon icon={faWhatsapp} />
                                       </Link>
                                     </>
                                   ) : (
                                     <Button
-                                      className="bg-blue-500 text-white px-2 py-2 rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 transition ease-in-out duration-150"
+                                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-700 transition hover:bg-teal-100"
                                       onClick={() => toggleDetails(item.id)}
+                                      title={expandedRow === item.id ? "Tutup detail" : "Lihat detail"}
                                     >
                                       <FontAwesomeIcon
                                         icon={
@@ -1338,79 +1511,101 @@ const Page = () => {
                               </td>
                             </tr>
                             {expandedRow === item.id && (
-                              <tr className="bg-gray-200">
-                                <td colSpan="7" className="p-4">
-                                  <div className="flex flex-col md:flex-row">
-                                    <div className="md:w-1/2 p-4 border rounded-lg shadow-sm bg-white">
-                                      <p>
-                                        <strong>Cabang:</strong> {item.cabang}
-                                      </p>
-                                      <p>
-                                        <strong>Nama:</strong> {item.nama}
-                                      </p>
-                                      <p>
-                                        <strong>Npa Pgri:</strong>{" "}
-                                        {item.npaPgri}
-                                      </p>
-                                      <p>
-                                        <strong>Nomor HP:</strong> {item.noHp}
-                                      </p>
+                              <tr className="bg-slate-50/70">
+                                <td
+                                  colSpan={
+                                    sessionStorage.getItem("role") === "SUPERADMIN"
+                                      ? 9
+                                      : 8
+                                  }
+                                  className="p-4"
+                                >
+                                  <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                                    <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+                                      <div>
+                                        <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Cabang</dt>
+                                        <dd className="mt-0.5 font-medium text-slate-800">{item.cabang || "-"}</dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Nama</dt>
+                                        <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-medium text-slate-800">
+                                          {item.nama || "-"}{" "}
+                                          <OnlineBadge online={item.online === true} />
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">NPA PGRI</dt>
+                                        <dd className="mt-0.5 font-medium text-slate-800">{item.npaPgri || "-"}</dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Nomor HP</dt>
+                                        <dd className="mt-0.5 font-medium text-slate-800">{item.noHp || "-"}</dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Email</dt>
+                                        <dd className="mt-0.5 break-all font-medium text-slate-800">{item.email || "-"}</dd>
+                                      </div>
+                                      <div>
+                                        <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Log Terakhir</dt>
+                                        <dd className="mt-1">
+                                          <LogTime value={item.lastLogin} />
+                                        </dd>
+                                      </div>
                                       {sessionStorage.getItem("role") ===
                                         "SUPERADMIN" && (
-                                        <p>
-                                          <strong>Password:</strong>{" "}
-                                          <span
-                                            className="cursor-pointer text-blue-500 hover:text-blue-700 transition duration-300"
-                                            onClick={() =>
-                                              setShowPassword(!showPassword)
-                                            }
-                                          >
-                                            {showPassword
-                                              ? item.passwordNew || "-"
-                                              : "*****"}
-                                          </span>
-                                        </p>
-                                      )}
-
-                                      <div className="flex flex-col space-y-2 mt-4">
-                                        <strong className="text-lg font-semibold">
-                                          Action:
-                                        </strong>
-                                        <div className="flex space-x-2">
-                                          {sessionStorage.getItem("role") ===
-                                            "SUPERADMIN" && (
-                                            <button
-                                              className="bg-blue-500 text-white px-3 py-2 rounded-lg shadow-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-300 transition ease-in-out duration-150"
+                                        <div>
+                                          <dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Password</dt>
+                                          <dd className="mt-0.5">
+                                            <span
+                                              className="cursor-pointer rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 transition hover:bg-teal-50 hover:text-teal-700"
                                               onClick={() =>
-                                                handleEditAdminClick(item)
+                                                setShowPassword(!showPassword)
                                               }
-                                              title="Edit Admin"
+                                              title="Klik untuk tampilkan/sembunyikan password"
                                             >
-                                              <FontAwesomeIcon icon={faEdit} />
-                                            </button>
-                                          )}
+                                              {showPassword
+                                                ? item.passwordNew || "-"
+                                                : "*****"}
+                                            </span>
+                                          </dd>
+                                        </div>
+                                      )}
+                                    </dl>
+                                    <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
+                                      {sessionStorage.getItem("role") ===
+                                        "SUPERADMIN" && (
+                                        <>
                                           <button
-                                            className="bg-red-500 text-white px-3 py-2 rounded-lg shadow-md hover:bg-red-600 focus:outline-none focus:ring-2 focus:ring-red-300 transition ease-in-out duration-150"
+                                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 transition hover:bg-blue-100"
+                                            onClick={() =>
+                                              handleEditAdminClick(item)
+                                            }
+                                            title="Edit Admin"
+                                          >
+                                            <FontAwesomeIcon icon={faEdit} /> Edit
+                                          </button>
+                                          <button
+                                            className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-rose-50 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100"
                                             onClick={() =>
                                               handleDeleteAdminClick(item.id)
                                             }
+                                            title="Hapus Admin"
                                           >
-                                            <FontAwesomeIcon icon={faTrash} />
+                                            <FontAwesomeIcon icon={faTrash} /> Hapus
                                           </button>
-                                          <Link
-                                            href={`https://wa.me/${phoneNumberForLink(
-                                              item.noHp,
-                                            )}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="bg-green-500 text-white px-3 py-2 rounded-lg shadow-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-300 transition ease-in-out duration-150"
-                                          >
-                                            <FontAwesomeIcon
-                                              icon={faWhatsapp}
-                                            />
-                                          </Link>
-                                        </div>
-                                      </div>
+                                        </>
+                                      )}
+                                      <Link
+                                        href={`https://wa.me/${phoneNumberForLink(
+                                          item.noHp,
+                                        )}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100"
+                                        title="Hubungi via WhatsApp"
+                                      >
+                                        <FontAwesomeIcon icon={faWhatsapp} /> WhatsApp
+                                      </Link>
                                     </div>
                                   </div>
                                 </td>
@@ -1421,7 +1616,12 @@ const Page = () => {
                       })
                     ) : (
                       <tr>
-                        <td colSpan="7" className="p-4 text-center">
+                        <td
+                          colSpan={
+                            sessionStorage.getItem("role") === "SUPERADMIN" ? 9 : 8
+                          }
+                          className="px-4 py-12 text-center text-sm text-slate-400"
+                        >
                           No data found
                         </td>
                       </tr>
@@ -1430,18 +1630,21 @@ const Page = () => {
                 </table>
               </div>
 
-              <div className="flex flex-col md:flex-row justify-between text-sm mt-4 items-center space-y-2 md:space-y-0 md:space-x-2">
-                <span className="text-center md:text-left">
-                  Showing {currentPage * entries + 1} to{" "}
-                  {Math.min((currentPage + 1) * entries, totalEntries)} of{" "}
-                  {totalEntries} entries
+              <div className="mt-5 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500 sm:flex-row">
+                <span className="text-center sm:text-left">
+                  Showing{" "}
+                  {filteredData.length === 0 ? 0 : currentPage * entries + 1} to{" "}
+                  {Math.min((currentPage + 1) * entries, filteredData.length)} of{" "}
+                  {filteredData.length} entries
                 </span>
 
-                <div className="flex flex-wrap justify-center md:justify-end space-x-2">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 md:justify-end">
                   <button
                     onClick={() => handlePageChange(currentPage - 1)}
-                    className={`px-3 py-1 border text-sm rounded ${
-                      currentPage === 0 ? "bg-gray-300" : "bg-white"
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                      currentPage === 0
+                        ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                     disabled={currentPage === 0}
                   >
@@ -1458,10 +1661,10 @@ const Page = () => {
                         <button
                           key={index}
                           onClick={() => handlePageChange(index)}
-                          className={`px-3 py-1 border text-sm rounded ${
+                          className={`min-w-[32px] rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
                             currentPage === index
-                              ? "bg-blue-500 text-white"
-                              : "bg-white"
+                              ? "border-slate-900 bg-slate-900 text-white"
+                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                           }`}
                         >
                           {index + 1}
@@ -1472,7 +1675,7 @@ const Page = () => {
                       return (
                         <span
                           key={index}
-                          className="px-3 py-1 border text-sm rounded text-gray-500"
+                          className="px-1.5 py-1.5 text-xs text-slate-400"
                         >
                           ...
                         </span>
@@ -1483,10 +1686,10 @@ const Page = () => {
 
                   <button
                     onClick={() => handlePageChange(currentPage + 1)}
-                    className={`px-3 py-1 border text-sm rounded ${
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                       currentPage === totalPages - 1
-                        ? "bg-gray-300"
-                        : "bg-white"
+                        ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                     }`}
                     disabled={currentPage === totalPages - 1}
                   >
