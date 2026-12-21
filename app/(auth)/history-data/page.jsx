@@ -107,6 +107,15 @@ const TYPE_STYLES = {
     iconBg: "bg-gradient-to-br from-emerald-500 to-teal-600",
     title: "text-emerald-700",
   },
+  menunggu: {
+    label: "Menunggu Verifikasi",
+    icon: FaClock,
+    badge: "bg-violet-50 text-violet-700 border-violet-200",
+    bar: "bg-violet-500",
+    borderL: "border-l-violet-500",
+    iconBg: "bg-gradient-to-br from-violet-500 to-purple-600",
+    title: "text-violet-700",
+  },
   keluar: {
     label: "Keluar / Pensiun",
     icon: FaSignOutAlt,
@@ -159,6 +168,8 @@ const getType = (item) => {
   if (uraian.includes("hapus")) return "hapus";
   if (uraian.includes("pindah") || uraian.includes("mutasi")) return "pindah";
   if (uraian.includes("pensiun") || uraian.includes("keluar")) return "keluar";
+  if (uraian.includes("menunggu verifikasi") || uraian.includes("menunggu"))
+    return "menunggu";
   if (uraian.includes("menjadi anggota") || uraian.includes("anggota baru"))
     return "masuk";
   if (uraian.includes("verifikasi")) return "verifikasi";

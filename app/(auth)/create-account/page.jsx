@@ -171,6 +171,8 @@ const Page = () => {
   const sertifikatPendidikRef = useRef();
   const golonganJabatanRef = useRef();
   const [isSubmitClicked, setIsSubmitClicked] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [notification, setNotification] = useState(null);
   const [lokasiLabel, setLokasiLabel] = useState("");
   const [lokasiSearch, setLokasiSearch] = useState("");
@@ -300,9 +302,9 @@ const Page = () => {
 
     if (npaValue.length === 11) {
       try {
-        const response = await GlobalApi.cekNpa(npaValue);
+        const response = await GlobalApi.cekNpaPublik(npaValue);
 
-        if (response?.id) {
+        if (response?.terdaftar) {
           setNpaMessage(
             <span style={{ color: "green" }}>
               Data Sudah Terdaftar Silakan{" "}
@@ -713,6 +715,9 @@ const Page = () => {
   };
 
   const onSubmit = async (response) => {
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
+    setIsSubmitting(true);
     setIsSubmitClicked(true);
 
     const cleanBase64 = base64String.split(",")[1] || base64String;
@@ -765,49 +770,49 @@ const Page = () => {
       tahunDiangkat: formattedTahunDiangkat,
       mulaiJadiAnggotaPgri: formattedMulaiJadiAnggotaPgri,
     };
-    console.log(finalData);
-    handleCreateHistory();
-
     try {
-      const apiResponse = await GlobalApi.registerUser(finalData);
+      await GlobalApi.registerUser(finalData);
     } catch (registerError) {
-      if (registerError.response?.status === 400) {
-        console.warn(
-          "Register error 400 diabaikan:",
-          registerError.response?.data,
-        );
-      } else if (registerError.response?.status === 500) {
-        return;
-      } else {
-        setNotification({
-          type: "error",
-          message: `Anda Belum Berhasil Mendaftar`,
-        });
-        return;
-      }
+      const rawData = registerError?.response?.data;
+      const backendMessage =
+        (typeof rawData === "string" ? rawData : rawData?.message || "") || "";
+      const cleanMessage = backendMessage
+        .replace(/^Terjadi kesalahan saat registrasi:\s*/i, "")
+        .trim();
+      setNotification({
+        type: "error",
+        message:
+          cleanMessage ||
+          `Pendaftaran gagal. Periksa kembali data Anda lalu coba lagi.`,
+      });
+      submitLockRef.current = false;
+      setIsSubmitting(false);
+      return;
     }
 
+    // Riwayat baru dicatat SETELAH pendaftaran sukses dan masih berstatus menunggu verifikasi.
     try {
-      const npaResponse = await GlobalApi.cekNpa(response.npaPgri);
-      if (npaResponse?.isVerified === true) {
-        setNotification({
-          type: "warning",
-          message: "Data sudah ada di sistem",
-        });
-        setIsSubmitClicked(false);
-        return;
-      }
-    } catch (npaError) {
-      console.warn("Gagal cek NPA:", npaError);
+      await handleCreateHistory({
+        npa: finalData.npaPgri,
+        nama: finalData.namaLengkap,
+        cabang: finalData.cabang,
+      });
+    } catch (historyError) {
+      console.warn("Gagal menyimpan riwayat pendaftaran:", historyError);
     }
 
     setNotification({
       type: "success",
       message: (
         <>
-          <strong>Selamat Anda Berhasil Mendaftar Di New Sanduka</strong> <br />
-          <span style={{ fontSize: "1.75rem" }}>
-            Anda Berhasil Mendaftar Menjadi Anggota Sanduka
+          <strong>Pendaftaran Anda Berhasil Dikirim</strong> <br />
+          <span style={{ fontSize: "1.5rem" }}>
+            Akun Anda menunggu verifikasi admin
+          </span>
+          <br />
+          <span style={{ fontSize: "0.95rem" }}>
+            Setelah diverifikasi, notifikasi akan dikirim ke email Anda:{" "}
+            {finalData.email}
           </span>
         </>
       ),
@@ -815,7 +820,7 @@ const Page = () => {
 
     setTimeout(() => {
       router.push("/tunggu-admin");
-    }, 2000);
+    }, 2500);
   };
 
   const togglePassword = () => {
@@ -855,6 +860,14 @@ const Page = () => {
       setNotification({
         type: "error",
         message: `Email harus diisi.`,
+      });
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
+      setNotification({
+        type: "error",
+        message: `Format email tidak valid. Harap gunakan alamat email yang benar.`,
       });
       return;
     }
@@ -987,19 +1000,34 @@ const Page = () => {
     setStep(stepNumber);
   };
 
-  const handleCreateHistory = async () => {
+  const handleCreateHistory = async (data = {}) => {
     const now = new Date();
+    const wibParts = (options) =>
+      new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        ...options,
+      }).format(now);
 
-    const options = { weekday: "long" };
-    const hari = now.toLocaleDateString("id-ID", options);
-    const tanggal = now.toISOString().split("T")[0];
-    const jam = now.toTimeString().split(" ")[0];
+    const hari = wibParts({ weekday: "long" });
+    const tanggal = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+    const jam = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jakarta",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+    }).format(now);
+    const bulan = wibParts({ month: "long" });
+    const tahun = parseInt(wibParts({ year: "numeric" }), 10);
 
-    const bulan = now.toLocaleString("id-ID", { month: "long" });
-    const tahun = now.getFullYear();
-
-    const npaPgri = watch("npaPgri");
-    const namaLengkap = watch("namaLengkap");
+    const npaPgri = data.npa ?? watch("npaPgri");
+    const namaLengkap = data.nama ?? watch("namaLengkap");
+    const cabangPendaftaran = data.cabang ?? selectedCabang;
 
     const historyData = {
       hari: hari,
@@ -1007,21 +1035,18 @@ const Page = () => {
       jam: jam,
       npa: npaPgri,
       nama: namaLengkap,
-      cabang: selectedCabang,
-      uraian: "Menjadi Anggota Sanduka",
-      masuk: "Baru",
+      cabang: cabangPendaftaran,
+      uraian: "Menunggu Verifikasi",
+      masuk: "",
       keluar: "",
       bulan: bulan,
       tahun: tahun,
       cabang_ke_2: "",
       user: "",
+      keterangan: "Pendaftaran anggota baru, menunggu verifikasi admin.",
     };
 
-    try {
-      const response = await GlobalApi.createHistoryData(historyData);
-    } catch (error) {
-      console.error("Failed to create history data:", error);
-    }
+    await GlobalApi.createHistoryData(historyData);
   };
 
   return (
@@ -1169,12 +1194,18 @@ const Page = () => {
                     id="email"
                     placeholder="Email"
                     autoComplete="off"
-                    {...register("email", { required: true })}
+                    {...register("email", {
+                      required: "Email wajib diisi",
+                      pattern: {
+                        value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                        message: "Format email tidak valid",
+                      },
+                    })}
                     className="border-teal-500"
                   />
                   {errors.email && (
                     <span className="text-red-500 text-sm">
-                      Email is required
+                      {errors.email.message || "Email is required"}
                     </span>
                   )}
                 </div>
@@ -2249,9 +2280,10 @@ const Page = () => {
 
                 <Button
                   type="submit"
-                  className="text-white bg-teal-500 hover:bg-teal-600 focus:ring-4 focus:ring-teal-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center mb-2"
+                  disabled={isSubmitting}
+                  className="text-white bg-teal-500 hover:bg-teal-600 focus:ring-4 focus:ring-teal-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center mb-2 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Submit
+                  {isSubmitting ? "Memproses..." : "Submit"}
                 </Button>
               </div>
             </form>
