@@ -23,15 +23,21 @@ import toast, { Toaster } from "react-hot-toast";
 
 const EXCLUDED_TAGIHAN_POS = ["PEMASUKAN DARI BANK"];
 
+const formatCurrency = (val) => new Intl.NumberFormat("id-ID", {
+  style: "currency",
+  currency: "IDR",
+  maximumFractionDigits: 0
+}).format(val || 0);
+
 const normalizePosKey = (value) =>
   String(value || "").trim().replace(/\s+/g, " ").toUpperCase();
 
 const isExcludedTagihanPos = (pos) =>
   EXCLUDED_TAGIHAN_POS.includes(normalizePosKey(pos));
 
-// Hitung sisa tagihan per cabang + pos lalu ambil yang positif saja.
-// Dengan begitu koreksi/kelebihan bayar pada satu pos tidak mengurangi
-// kekurangan pos lain dan sisa tagihan tidak pernah bernilai negatif.
+// Kelompokkan per cabang + pos supaya koreksi/kelebihan bayar satu pos
+// tidak mengurangi kekurangan pos lain. Kekurangan dan kelebihan dihitung terpisah
+// agar bisa ditampilkan sebagai "Kurang Rp ..." dan "Lebih Rp ...".
 const getOutstandingTagihan = (rows = []) => {
   const groups = new Map();
   rows.forEach((t) => {
@@ -45,21 +51,97 @@ const getOutstandingTagihan = (rows = []) => {
     group.pembayaran += Number(t.pembayaran || 0);
   });
 
-  let total = 0;
+  let kurang = 0;
+  let lebih = 0;
   groups.forEach((group) => {
     const selisih = group.tagihan - group.pembayaran;
-    if (selisih > 0) total += selisih;
+    if (selisih > 0) kurang += selisih;
+    else if (selisih < 0) lebih += Math.abs(selisih);
   });
-  return total;
+  return { kurang, lebih };
 };
 
 const buildTagihanSummary = (rows = []) => {
   const billableRows = rows.filter((t) => !isExcludedTagihanPos(t.pos));
+  const { kurang, lebih } = getOutstandingTagihan(rows);
   return {
     totalTagihan: billableRows.reduce((s, t) => s + Number(t.tagihan || 0), 0),
     totalPembayaran: billableRows.reduce((s, t) => s + Number(t.pembayaran || 0), 0),
-    sisa: getOutstandingTagihan(rows),
+    sisa: kurang,
+    totalKurang: kurang,
+    totalLebih: lebih,
   };
+};
+
+const getSisaKeterangan = (ringkasan) => {
+  const items = [];
+  if (Number(ringkasan?.totalKurang || 0) > 0) {
+    items.push({ label: "Kurang", value: Number(ringkasan.totalKurang), tone: "kurang" });
+  }
+  if (Number(ringkasan?.totalLebih || 0) > 0) {
+    items.push({ label: "Lebih", value: Number(ringkasan.totalLebih), tone: "lebih" });
+  }
+  return items;
+};
+
+const getRowSisaTone = (t) => {
+  if (isExcludedTagihanPos(t?.pos)) return "netral";
+  const sisa = Number(t?.sisa) || 0;
+  if (sisa > 0) return "kurang";
+  if (sisa < 0) return "lebih";
+  return "lunas";
+};
+
+const getRowSisaBadgeClass = (t) => {
+  const tone = getRowSisaTone(t);
+  if (tone === "kurang") return "bg-rose-50 text-rose-700";
+  if (tone === "lebih") return "bg-emerald-50 text-emerald-700";
+  return "bg-slate-100 text-slate-500";
+};
+
+const getRowSisaText = (t) => {
+  const tone = getRowSisaTone(t);
+  if (tone === "netral") return "Pembayaran bank";
+  if (tone === "kurang") return `Kurang ${formatCurrency(Number(t.sisa))}`;
+  if (tone === "lebih") return `Lebih ${formatCurrency(Math.abs(Number(t.sisa)))}`;
+  return "Lunas";
+};
+
+const getRowSisaCellText = (t) => {
+  const tone = getRowSisaTone(t);
+  if (tone === "netral") return "-";
+  if (tone === "kurang") return `Kurang ${formatCurrency(Number(t.sisa))}`;
+  if (tone === "lebih") return `Lebih ${formatCurrency(Math.abs(Number(t.sisa)))}`;
+  return "0";
+};
+
+const SisaTagihanLines = ({ summary, loading = false, dark = false, align = "left", className = "" }) => {
+  if (loading) return <span className={className}>...</span>;
+  const items = getSisaKeterangan(summary);
+  const alignClass = align === "right" ? "items-end text-right" : "items-start text-left";
+  if (!items.length) {
+    return (
+      <span className={`inline-flex flex-col ${alignClass} ${className}`}>
+        <span className={dark ? "text-emerald-300" : "text-emerald-700"}>Lunas</span>
+      </span>
+    );
+  }
+  return (
+    <span className={`inline-flex flex-col ${alignClass} gap-0.5 leading-tight ${className}`}>
+      {items.map((item) => (
+        <span
+          key={item.tone}
+          className={
+            item.tone === "kurang"
+              ? (dark ? "text-rose-300" : "text-rose-600")
+              : (dark ? "text-emerald-300" : "text-emerald-700")
+          }
+        >
+          {item.label} {formatCurrency(item.value)}
+        </span>
+      ))}
+    </span>
+  );
 };
 
 const TagihanForm = () => {
@@ -78,6 +160,8 @@ const TagihanForm = () => {
     totalTagihan: 0,
     totalPembayaran: 0,
     sisa: 0,
+    totalKurang: 0,
+    totalLebih: 0,
     totalTargetRealisasi: 0,
     sisaRealisasi: 0
   });
@@ -135,12 +219,6 @@ const TagihanForm = () => {
       { pos: "", tagihan: "", pembayaran: "", keterangan: "" }
     ]
   });
-
-  const formatCurrency = (val) => new Intl.NumberFormat("id-ID", {
-    style: "currency",
-    currency: "IDR",
-    maximumFractionDigits: 0
-  }).format(val || 0);
 
   const fetchAuxData = async () => {
     try {
@@ -223,6 +301,8 @@ const TagihanForm = () => {
         totalTagihan: ringkasan.totalTagihan,
         totalPembayaran: ringkasan.totalPembayaran,
         sisa: ringkasan.sisa,
+        totalKurang: ringkasan.totalKurang,
+        totalLebih: ringkasan.totalLebih,
         totalTargetRealisasi: totalTarget + pemasukanBankGlobal,
         sisaRealisasi: ringkasan.totalPembayaran - (totalTarget + pemasukanBankGlobal)
       });
@@ -378,14 +458,16 @@ const TagihanForm = () => {
     try {
       if (viewMode === "rekap") {
         const excelData = [
-          ["No", "Cabang", "Daspen", "Iuran", "Studi Tiru", "Derap", "Sanduka", "Kalender", "Hut", "Lainnya", "Total Tagihan", "Total Pembayaran", "Target Realisasi", "Selisih"]
+          ["No", "Cabang", "Daspen", "Iuran", "Studi Tiru", "Derap", "Sanduka", "Kalender", "Hut", "Lainnya", "Total Tagihan", "Total Pembayaran", "Target Realisasi", "Selisih", "Kurang", "Lebih"]
         ];
         cabangSummary.forEach((g, i) => {
+          const ringkasanCabang = buildTagihanSummary(g.items || []);
           excelData.push([
             i + 1, g.cabang,
             g.daspen || "", g.iuran || "", g.studiTiru || "", g.derap || "", g.sanduka || "",
             g.kalender || "", g.hut || "", g.lainnya || "",
-            g.totalTagihan, g.totalPembayaran, g.targetRealisasi, g.selisih
+            g.totalTagihan, g.totalPembayaran, g.targetRealisasi, g.selisih,
+            ringkasanCabang.totalKurang, ringkasanCabang.totalLebih
           ]);
         });
         excelData.push([]);
@@ -400,7 +482,8 @@ const TagihanForm = () => {
           cabangSummary.reduce((s, g) => s + g.lainnya, 0),
           visibleSummary.totalTagihan, visibleSummary.totalPembayaran,
           cabangSummary.reduce((s, g) => s + g.targetRealisasi, 0),
-          cabangSummary.reduce((s, g) => s + g.selisih, 0)
+          cabangSummary.reduce((s, g) => s + g.selisih, 0),
+          visibleSummary.totalKurang, visibleSummary.totalLebih
         ]);
         const ws = XLSX.utils.aoa_to_sheet(excelData);
         const wb = XLSX.utils.book_new();
@@ -408,11 +491,12 @@ const TagihanForm = () => {
         XLSX.writeFile(wb, `Rekap_Tagihan_${monthFilter}_${yearFilter}.xlsx`);
       } else {
         const excelData = [
-          ["No", "Tanggal", "Cabang", "Pos", "Keterangan", "Tagihan", "Pembayaran", "Sisa"]
+          ["No", "Tanggal", "Cabang", "Pos", "Keterangan", "Tagihan", "Pembayaran", "Kurang", "Lebih"]
         ];
         filteredTransactions
           .filter((t) => !isExcludedTagihanPos(t.pos))
           .forEach((t, i) => {
+          const sisa = Number(t.sisa) || 0;
           excelData.push([
             i + 1,
             t.formattedDate,
@@ -421,11 +505,12 @@ const TagihanForm = () => {
             t.keterangan || "-",
             t.tagihan,
             t.pembayaran,
-            t.sisa
+            sisa > 0 ? sisa : 0,
+            sisa < 0 ? Math.abs(sisa) : 0
           ]);
         });
         excelData.push([]);
-        excelData.push(["", "", "", "", "", "TOTAL", visibleSummary.totalTagihan, visibleSummary.totalPembayaran, visibleSummary.sisa]);
+        excelData.push(["", "", "", "", "", "TOTAL", visibleSummary.totalTagihan, visibleSummary.totalPembayaran, visibleSummary.totalKurang, visibleSummary.totalLebih]);
         const ws = XLSX.utils.aoa_to_sheet(excelData);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Tagihan Cabang");
@@ -1238,7 +1323,6 @@ const TagihanForm = () => {
         {[
           { label: "Total Tagihan", value: visibleSummary.totalTagihan, color: "text-violet-600", icon: <FaTag /> },
           { label: "Total Pembayaran", value: visibleSummary.totalPembayaran, color: "text-emerald-600", icon: <FaArrowUp /> },
-          { label: "Sisa Tagihan", value: visibleSummary.sisa, color: "text-rose-600", icon: <FaCheckDouble /> },
         ].map((item, i) => (
           <div key={i} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
             <div className="flex items-center justify-between mb-2">
@@ -1250,6 +1334,17 @@ const TagihanForm = () => {
             </p>
           </div>
         ))}
+        <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Sisa Tagihan</span>
+            <span className="text-base text-rose-600 opacity-50"><FaCheckDouble /></span>
+          </div>
+          <SisaTagihanLines
+            summary={visibleSummary}
+            loading={loading}
+            className="text-base font-bold sm:text-lg"
+          />
+        </div>
       </div>
 
       {/* Action Bar */}
@@ -1374,7 +1469,11 @@ const TagihanForm = () => {
           </div>
           <div className="rounded-xl bg-rose-50 px-3 py-2.5">
             <span className="block text-[10px] font-bold uppercase tracking-wider text-rose-700">Sisa Tagihan</span>
-            <strong className="mt-1 block text-base font-extrabold tabular-nums text-rose-800 sm:text-lg">{loading ? "Memuat..." : formatCurrency(visibleSummary.sisa)}</strong>
+            <SisaTagihanLines
+              summary={visibleSummary}
+              loading={loading}
+              className="mt-1 text-base font-extrabold tabular-nums sm:text-lg"
+            />
           </div>
         </div>
 
@@ -1569,8 +1668,8 @@ const TagihanForm = () => {
                           <span className="truncate">{t.pos || "-"}</span>
                         </span>
                       </div>
-                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${Number(t.sisa) < 0 ? "bg-emerald-50 text-emerald-700" : Number(t.sisa) > 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-500"}`}>
-                        {Number(t.sisa) > 0 ? `Sisa ${formatCurrency(t.sisa)}` : Number(t.sisa) < 0 ? `Lebih ${formatCurrency(Math.abs(t.sisa))}` : "Lunas"}
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${getRowSisaBadgeClass(t)}`}>
+                        {getRowSisaText(t)}
                       </span>
                     </div>
                     <p className="mt-3 whitespace-normal break-words text-xs leading-relaxed text-slate-600">
@@ -1606,10 +1705,13 @@ const TagihanForm = () => {
               {!loading && filteredTransactions.length > 0 && (
                 <div className="rounded-2xl bg-slate-800 p-4 text-white">
                   <p className="text-xs font-bold uppercase tracking-wide">Total Data Tampil</p>
-                  <div className="mt-2 grid grid-cols-3 gap-2 text-[10px]">
+                  <div className="mt-2 grid grid-cols-2 gap-2 text-[10px]">
                     <div><span className="block text-slate-300">Tagihan</span><strong className="mt-1 block text-xs">{formatCurrency(visibleSummary.totalTagihan)}</strong></div>
                     <div><span className="block text-slate-300">Pembayaran</span><strong className="mt-1 block text-xs">{formatCurrency(visibleSummary.totalPembayaran)}</strong></div>
-                    <div><span className="block text-slate-300">Sisa</span><strong className="mt-1 block text-xs text-rose-200">{formatCurrency(visibleSummary.sisa)}</strong></div>
+                    <div className="col-span-2 mt-1 border-t border-white/10 pt-2">
+                      <span className="block text-slate-300">Sisa Tagihan</span>
+                      <SisaTagihanLines summary={visibleSummary} dark className="mt-1 text-xs font-bold" />
+                    </div>
                   </div>
                 </div>
               )}
@@ -1625,7 +1727,7 @@ const TagihanForm = () => {
                   <th className="px-3 sm:px-6 py-4">Keterangan</th>
                   <th className="px-3 sm:px-6 py-4 text-right">Tagihan (Rp)</th>
                   <th className="px-3 sm:px-6 py-4 text-right">Pembayaran (Rp)</th>
-                  <th className="px-3 sm:px-6 py-4 text-right">Sisa (Rp)</th>
+                  <th className="px-3 sm:px-6 py-4 text-right">Kurang / Lebih (Rp)</th>
                   <th className="px-3 sm:px-6 py-4 text-center">Aksi</th>
                 </tr>
               </thead>
@@ -1654,8 +1756,8 @@ const TagihanForm = () => {
                       <td className="px-3 sm:px-6 py-4 text-right text-xs sm:text-sm font-bold text-emerald-700 whitespace-nowrap">
                         {t.pembayaran > 0 ? formatCurrency(t.pembayaran) : "0"}
                       </td>
-                      <td className={`px-3 sm:px-6 py-4 text-right text-xs sm:text-sm font-bold whitespace-nowrap ${Number(t.sisa) < 0 ? "text-emerald-700" : "text-rose-700"}`}>
-                        {Number(t.sisa) > 0 ? formatCurrency(t.sisa) : Number(t.sisa) < 0 ? `Lebih ${formatCurrency(Math.abs(t.sisa))}` : "0"}
+                      <td className={`px-3 sm:px-6 py-4 text-right text-xs sm:text-sm font-bold whitespace-nowrap ${getRowSisaTone(t) === "kurang" ? "text-rose-700" : getRowSisaTone(t) === "lebih" ? "text-emerald-700" : "text-slate-400"}`}>
+                        {getRowSisaCellText(t)}
                       </td>
                       <td className="px-3 sm:px-6 py-4 text-center">
                         {!isReadOnly && (
@@ -1686,7 +1788,9 @@ const TagihanForm = () => {
                     <td colSpan="5" className="px-3 sm:px-6 py-5 uppercase tracking-wider">Total Tagihan Cabang</td>
                     <td className="px-3 sm:px-6 py-5 text-right">{formatCurrency(visibleSummary.totalTagihan)}</td>
                     <td className="px-3 sm:px-6 py-5 text-right">{formatCurrency(visibleSummary.totalPembayaran)}</td>
-                    <td className="px-3 sm:px-6 py-5 text-right bg-blue-600">{formatCurrency(visibleSummary.sisa)}</td>
+                    <td className="px-3 sm:px-6 py-5 text-right bg-blue-600">
+                      <SisaTagihanLines summary={visibleSummary} dark align="right" className="text-[11px] font-bold sm:text-xs" />
+                    </td>
                     <td></td>
                   </tr>
                 </tfoot>
@@ -1722,8 +1826,8 @@ const TagihanForm = () => {
                           <p className="text-[10px] font-bold uppercase text-slate-500">{t.formattedDate}</p>
                           <span className="mt-1 inline-flex rounded-lg bg-violet-50 px-2.5 py-1 text-[11px] font-bold text-violet-700">{t.pos || "-"}</span>
                         </div>
-                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${Number(t.sisa) < 0 ? "bg-emerald-50 text-emerald-700" : Number(t.sisa) > 0 ? "bg-rose-50 text-rose-700" : "bg-slate-100 text-slate-500"}`}>
-                          {Number(t.sisa) > 0 ? `Sisa ${formatCurrency(t.sisa)}` : Number(t.sisa) < 0 ? `Lebih ${formatCurrency(Math.abs(t.sisa))}` : "Lunas"}
+                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${getRowSisaBadgeClass(t)}`}>
+                          {getRowSisaText(t)}
                         </span>
                       </div>
                       <p className="mt-3 whitespace-normal break-words text-xs leading-relaxed text-slate-600">{t.keterangan || "Tidak ada keterangan"}</p>
@@ -1743,10 +1847,13 @@ const TagihanForm = () => {
                   )}
                   {detailCabangTransactions.length > 0 && (
                     <div className="rounded-2xl bg-slate-800 p-4 text-white">
-                      <div className="grid grid-cols-3 gap-2 text-[10px]">
+                      <div className="grid grid-cols-2 gap-2 text-[10px]">
                         <div><span className="block text-slate-300">Tagihan</span><strong className="mt-1 block text-xs">{formatCurrency(detailSummary.totalTagihan)}</strong></div>
                         <div><span className="block text-slate-300">Pembayaran</span><strong className="mt-1 block text-xs">{formatCurrency(detailSummary.totalPembayaran)}</strong></div>
-                        <div><span className="block text-slate-300">Sisa</span><strong className="mt-1 block text-xs text-rose-200">{formatCurrency(detailSummary.sisa)}</strong></div>
+                        <div className="col-span-2 mt-1 border-t border-white/10 pt-2">
+                          <span className="block text-slate-300">Sisa Tagihan</span>
+                          <SisaTagihanLines summary={detailSummary} dark className="mt-1 text-xs font-bold" />
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1761,7 +1868,7 @@ const TagihanForm = () => {
                       <th className="px-4 py-4">Keterangan</th>
                       <th className="px-4 py-4 text-right">Tagihan</th>
                       <th className="px-4 py-4 text-right">Pembayaran</th>
-                      <th className="px-4 py-4 text-right">Sisa</th>
+                      <th className="px-4 py-4 text-right">Kurang / Lebih</th>
                       <th className="px-4 py-4 text-center">Aksi</th>
                     </tr>
                   </thead>
@@ -1777,8 +1884,8 @@ const TagihanForm = () => {
                           <td className="px-4 py-3.5 text-xs text-slate-500 max-w-[200px] truncate" title={t.keterangan || ""}>{t.keterangan || "-"}</td>
                           <td className="px-4 py-3.5 text-right text-xs font-bold text-violet-600">{formatCurrency(t.tagihan)}</td>
                           <td className="px-4 py-3.5 text-right text-xs font-bold text-emerald-600">{t.pembayaran > 0 ? formatCurrency(t.pembayaran) : "0"}</td>
-                          <td className={`px-4 py-3.5 text-right text-xs font-bold ${Number(t.sisa) < 0 ? "text-emerald-600" : "text-rose-600"}`}>
-                            {Number(t.sisa) > 0 ? formatCurrency(t.sisa) : Number(t.sisa) < 0 ? `Lebih ${formatCurrency(Math.abs(t.sisa))}` : "0"}
+                          <td className={`px-4 py-3.5 text-right text-xs font-bold whitespace-nowrap ${getRowSisaTone(t) === "kurang" ? "text-rose-600" : getRowSisaTone(t) === "lebih" ? "text-emerald-600" : "text-slate-400"}`}>
+                            {getRowSisaCellText(t)}
                           </td>
                           <td className="px-4 py-3.5 text-center">
                             {!isReadOnly && (
@@ -1814,7 +1921,7 @@ const TagihanForm = () => {
                           {formatCurrency(detailSummary.totalPembayaran)}
                         </td>
                         <td className="px-4 py-4 text-right bg-blue-600">
-                          {formatCurrency(detailSummary.sisa)}
+                          <SisaTagihanLines summary={detailSummary} dark align="right" className="text-[11px] font-bold" />
                         </td>
                         <td></td>
                       </tr>
