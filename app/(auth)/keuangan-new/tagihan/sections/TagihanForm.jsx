@@ -6,15 +6,12 @@ import {
   FaTimes,
   FaBuilding,
   FaSearch,
-  FaArrowUp,
-  FaCheckDouble,
   FaEdit,
   FaTrash,
   FaInfoCircle,
   FaPrint,
   FaFileExcel,
-  FaCog,
-  FaTag
+  FaCog
 } from "react-icons/fa";
 import BackButton from "../../components/BackButton";
 import GlobalApi from "@/app/_utils/GlobalApi";
@@ -73,17 +70,6 @@ const buildTagihanSummary = (rows = []) => {
   };
 };
 
-const getSisaKeterangan = (ringkasan) => {
-  const items = [];
-  if (Number(ringkasan?.totalKurang || 0) > 0) {
-    items.push({ label: "Kurang", value: Number(ringkasan.totalKurang), tone: "kurang" });
-  }
-  if (Number(ringkasan?.totalLebih || 0) > 0) {
-    items.push({ label: "Lebih", value: Number(ringkasan.totalLebih), tone: "lebih" });
-  }
-  return items;
-};
-
 const getRowSisaTone = (t) => {
   if (isExcludedTagihanPos(t?.pos)) return "netral";
   const sisa = Number(t?.sisa) || 0;
@@ -117,29 +103,28 @@ const getRowSisaCellText = (t) => {
 
 const SisaTagihanLines = ({ summary, loading = false, dark = false, align = "left", className = "" }) => {
   if (loading) return <span className={className}>...</span>;
-  const items = getSisaKeterangan(summary);
+  const kurang = Number(summary?.totalKurang || 0);
+  const lebih = Number(summary?.totalLebih || 0);
   const alignClass = align === "right" ? "items-end text-right" : "items-start text-left";
-  if (!items.length) {
-    return (
-      <span className={`inline-flex flex-col ${alignClass} ${className}`}>
-        <span className={dark ? "text-emerald-300" : "text-emerald-700"}>Lunas</span>
-      </span>
-    );
-  }
   return (
     <span className={`inline-flex flex-col ${alignClass} gap-0.5 leading-tight ${className}`}>
-      {items.map((item) => (
-        <span
-          key={item.tone}
-          className={
-            item.tone === "kurang"
-              ? (dark ? "text-rose-300" : "text-rose-600")
-              : (dark ? "text-emerald-300" : "text-emerald-700")
-          }
-        >
-          {item.label} {formatCurrency(item.value)}
+      <span
+        className={
+          kurang > 0
+            ? (dark ? "text-rose-300" : "text-rose-600")
+            : (dark ? "text-emerald-300" : "text-emerald-700")
+        }
+      >
+        {kurang > 0 ? `Kurang ${formatCurrency(kurang)}` : formatCurrency(0)}
+      </span>
+      {kurang === 0 && lebih === 0 && (
+        <span className={`text-[10px] font-semibold ${dark ? "text-slate-300" : "text-emerald-600"}`}>Lunas</span>
+      )}
+      {lebih > 0 && (
+        <span className={`text-[10px] font-semibold ${dark ? "text-emerald-300" : "text-emerald-700"}`}>
+          Lebih {formatCurrency(lebih)}
         </span>
-      ))}
+      )}
     </span>
   );
 };
@@ -1315,35 +1300,6 @@ const TagihanForm = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-800 tracking-tight">Tagihan Cabang</h1>
           <p className="text-slate-400 text-sm font-medium italic">Kelola tagihan dan pembayaran cabang</p>
-        </div>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
-        {[
-          { label: "Total Tagihan", value: visibleSummary.totalTagihan, color: "text-violet-600", icon: <FaTag /> },
-          { label: "Total Pembayaran", value: visibleSummary.totalPembayaran, color: "text-emerald-600", icon: <FaArrowUp /> },
-        ].map((item, i) => (
-          <div key={i} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">{item.label}</span>
-              <span className={`text-base ${item.color} opacity-50`}>{item.icon}</span>
-            </div>
-            <p className={`text-xl font-bold ${item.color}`}>
-              {loading ? "..." : formatCurrency(item.value)}
-            </p>
-          </div>
-        ))}
-        <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-bold text-slate-400 uppercase tracking-widest">Sisa Tagihan</span>
-            <span className="text-base text-rose-600 opacity-50"><FaCheckDouble /></span>
-          </div>
-          <SisaTagihanLines
-            summary={visibleSummary}
-            loading={loading}
-            className="text-base font-bold sm:text-lg"
-          />
         </div>
       </div>
 
