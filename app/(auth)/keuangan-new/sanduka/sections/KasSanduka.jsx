@@ -42,6 +42,27 @@ const extractCabangFromKeterangan = (keterangan) => {
   return null;
 };
 
+const formatLedgerText = (value) =>
+  String(value || "-")
+    .replace(/\bpgri\b/gi, "PGRI")
+    .replace(/\biuran\b/gi, "Sumbangan");
+
+const getLedgerDescription = (value) => {
+  const text = String(value || "").trim();
+  const match = text.match(
+    /^Pemasukan dari Sumbangan PGRI Cabang\s+(.+?)\s+\(Sinkron Tagihan Cabang #(\d+)\)(?:\s+-\s+([\s\S]+))?$/i,
+  );
+  if (!match) return { title: formatLedgerText(text), source: "", note: "" };
+  return {
+    title: `Pemasukan dari Sumbangan PGRI Cabang ${match[1].trim().toUpperCase()}`,
+    source: `Tagihan Cabang #${match[2]}`,
+    note: match[3] ? formatLedgerText(match[3]) : "",
+  };
+};
+
+const getTransactionSelectionKey = (transaction) =>
+  `${String(transaction?.jenis || "").toUpperCase()}-${transaction?.id}`;
+
 const KasSanduka = () => {
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
@@ -50,6 +71,8 @@ const KasSanduka = () => {
   );
   const [yearFilter, setYearFilter] = useState(new Date().getFullYear());
   const [searchQuery, setSearchQuery] = useState("");
+  const [jumlahAnggotaByCabang, setJumlahAnggotaByCabang] = useState({});
+  const branchCountCacheRef = useRef({});
 
   const [summary, setSummary] = useState({
     saldoAwal: 0,
@@ -88,6 +111,15 @@ const KasSanduka = () => {
   const [posPengeluaranList, setPosPengeluaranList] = useState([]);
   const [cabangList, setCabangList] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const [selectedTransactionKeys, setSelectedTransactionKeys] = useState(new Set());
+  const [deletingSelected, setDeletingSelected] = useState(false);
+  const [operationalCalc, setOperationalCalc] = useState({
+    loading: false,
+    income: 0,
+    nominal: 0,
+    error: "",
+  });
+  const operationalRequestSeq = useRef(0);
 
   // Kelola Pos States
   const [showModalPos, setShowModalPos] = useState(false);
@@ -136,11 +168,69 @@ const KasSanduka = () => {
 
   const isSantunanDukaSelected =
     formOut.posPengeluaran === "Santunan Duka Anggota";
+  const isOperationalSelected = String(formOut.posPengeluaran || "")
+    .toLowerCase()
+    .includes("pengeluaran operasional sanduka");
+
+  // Guard agar respons lama tidak menimpa periode yang baru dipilih
+  const requestSeq = useRef(0);
+
+  useEffect(() => {
+    fetchAuxData();
+  }, []);
 
   useEffect(() => {
     fetchData();
-    fetchAuxData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monthFilter, yearFilter]);
+
+  // Ambil jumlah anggota per cabang untuk ditampilkan pada keterangan transaksi.
+  useEffect(() => {
+    const branches = Array.from(
+      new Set(
+        transactions
+          .filter((t) => String(t.jenis || "").toUpperCase() === "PEMASUKAN")
+          .map(
+            (t) =>
+              extractCabangFromKeterangan(t.keterangan) ||
+              String(t.cabang || "").trim().toUpperCase(),
+          )
+          .filter(Boolean),
+      ),
+    ).filter((branch) => !(branch in branchCountCacheRef.current));
+
+    if (!branches.length) return;
+
+    let cancelled = false;
+    Promise.all(
+      branches.map(async (branch) => {
+        try {
+          const response = await GlobalApi.getTotalAnggotaByCabang(branch);
+          const row = Array.isArray(response) ? response[0] : response;
+          const total = Number(row?.totalAnggota);
+          return [branch, Number.isFinite(total) ? total : null];
+        } catch (error) {
+          console.warn(
+            `Gagal mengambil jumlah anggota cabang ${branch}:`,
+            error,
+          );
+          return [branch, null];
+        }
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+      const next = { ...branchCountCacheRef.current };
+      results.forEach(([branch, total]) => {
+        next[branch] = total;
+      });
+      branchCountCacheRef.current = next;
+      setJumlahAnggotaByCabang(next);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [transactions]);
 
   // Close autocomplete dropdown when clicking outside
   useEffect(() => {
@@ -160,6 +250,46 @@ const KasSanduka = () => {
     if (!monthObj || !formOut.tahunMeninggal) return;
     fetchDeceasedNames(formOut.tahunMeninggal, Number(monthObj.value));
   }, [isSantunanDukaSelected, formOut.bulanMeninggal, formOut.tahunMeninggal]);
+
+  // Pos operasional dihitung otomatis 15% dari seluruh pemasukan pada periode terpilih.
+  useEffect(() => {
+    const requestId = ++operationalRequestSeq.current;
+    if (!isOperationalSelected) {
+      setOperationalCalc({ loading: false, income: 0, nominal: 0, error: "" });
+      return;
+    }
+
+    const monthObj = months.find((m) => m.label === formOut.pengeluaranBulan);
+    if (!monthObj || !formOut.pengeluaranTahun) return;
+
+    setOperationalCalc((prev) => ({ ...prev, loading: true, error: "" }));
+    GlobalApi.getSaldoKasSanduka(
+      Number(monthObj.value),
+      Number(formOut.pengeluaranTahun),
+    )
+      .then((saldo) => {
+        if (requestId !== operationalRequestSeq.current) return;
+        const income = Math.max(0, Number(saldo?.totalPemasukan) || 0);
+        const nominal = Math.round(income * 0.15);
+        setOperationalCalc({ loading: false, income, nominal, error: "" });
+        setFormOut((prev) => ({
+          ...prev,
+          cabang: "Pusat",
+          nominal,
+        }));
+      })
+      .catch((error) => {
+        if (requestId !== operationalRequestSeq.current) return;
+        console.error("Gagal menghitung operasional Sanduka:", error);
+        setOperationalCalc({
+          loading: false,
+          income: 0,
+          nominal: 0,
+          error: "Pemasukan periode ini gagal dimuat. Coba pilih ulang pos/periode.",
+        });
+        setFormOut((prev) => ({ ...prev, nominal: 0, cabang: "Pusat" }));
+      });
+  }, [isOperationalSelected, formOut.pengeluaranBulan, formOut.pengeluaranTahun]);
 
   const fetchDeceasedNames = async (year, month) => {
     setLoadingNames(true);
@@ -228,80 +358,100 @@ const KasSanduka = () => {
 
 
   const fetchData = async () => {
+    const requestId = ++requestSeq.current;
     setLoading(true);
     try {
       const targetBulan = Number(monthFilter);
       const targetTahun = Number(yearFilter);
 
-      // 1. Fetch current month data
-      const currentMonthData = await GlobalApi.getTableKasSanduka(
-        targetBulan,
-        targetTahun,
-      );
+      // Ambil jurnal bulan terpilih + ringkasan saldo secara paralel.
+      // Ringkasan saldo tidak boleh menggagalkan tampilan buku kas:
+      // bila gagal, saldo dihitung dari jurnal bulan tersebut.
+      const [currentMonthData, saldo] = await Promise.all([
+        GlobalApi.getTableKasSanduka(targetBulan, targetTahun),
+        GlobalApi.getSaldoKasSanduka(targetBulan, targetTahun).catch(
+          (saldoError) => {
+            console.error("Gagal memuat ringkasan saldo sanduka:", saldoError);
+            return null;
+          },
+        ),
+      ]);
 
-      // 2. Legacy Manual Calculation: Loop back to March 2021 to get Saldo Awal
-      const maret2021 = new Date(2021, 2, 1);
-      let tempDate = new Date(targetTahun, targetBulan - 1, 1);
-      tempDate.setMonth(tempDate.getMonth() - 1);
+      if (requestId !== requestSeq.current) return;
 
-      let allPreviousData = [];
-      while (tempDate >= maret2021) {
-        const b = tempDate.getMonth() + 1;
-        const y = tempDate.getFullYear();
-        try {
-          const data = await GlobalApi.getTableKasSanduka(b, y);
-          allPreviousData.push(...(Array.isArray(data) ? data : []));
-        } catch (e) {
-          console.warn(`Failed to fetch legacy data for ${b}-${y}`);
-        }
-        tempDate.setMonth(tempDate.getMonth() - 1);
-      }
+      const rawTransactions = Array.isArray(currentMonthData)
+        ? currentMonthData
+        : currentMonthData?.data || [];
 
-      let saldoAwalManual = 0;
-      allPreviousData.forEach((item) => {
-        saldoAwalManual += (item.debet || 0) - (item.kredit || 0);
-      });
+      const isSaldoAwalRow = (item) =>
+        String(item?.nomorBukti || "")
+          .toUpperCase()
+          .includes("SALDO AWAL") ||
+        String(item?.jenis || "").toUpperCase() === "SALDO_AWAL";
+      const isPemasukanRow = (item) =>
+        String(item?.jenis || "").toUpperCase() === "PEMASUKAN";
+      const isPengeluaranRow = (item) =>
+        String(item?.jenis || "").toUpperCase() === "PENGELUARAN";
 
-      // 3. Replicate Saldo Awal row logic
-      const hasSaldoAwal = currentMonthData.some((item) =>
-        String(item.nomorBukti || "")
-          .toLowerCase()
-          .includes("saldo awal sanduka"),
-      );
+      const saldoTersedia =
+        saldo &&
+        ["saldoAwal", "totalPemasukan", "totalPengeluaran", "saldoAkhir"].every(
+          (key) => Number.isFinite(Number(saldo[key])),
+        );
 
-      let processed = [...currentMonthData];
+      const dbSaldoAwalRow = rawTransactions.find(isSaldoAwalRow);
+      const hitungMasuk = rawTransactions
+        .filter((item) => isPemasukanRow(item) && !isSaldoAwalRow(item))
+        .reduce((total, item) => total + (Number(item.debet) || 0), 0);
+      const hitungKeluar = rawTransactions
+        .filter(isPengeluaranRow)
+        .reduce((total, item) => total + (Number(item.kredit) || 0), 0);
+      const saldoAwal = saldoTersedia
+        ? Number(saldo.saldoAwal)
+        : dbSaldoAwalRow
+          ? Number(dbSaldoAwalRow.debet) || 0
+          : 0;
+      const totalMasuk = saldoTersedia
+        ? Number(saldo.totalPemasukan)
+        : hitungMasuk;
+      const totalKeluar = saldoTersedia
+        ? Number(saldo.totalPengeluaran)
+        : hitungKeluar;
+      const saldoAkhir = saldoTersedia
+        ? Number(saldo.saldoAkhir)
+        : saldoAwal + totalMasuk - totalKeluar;
+
+      const hasSaldoAwal = Boolean(dbSaldoAwalRow);
+
+      // Bulan selain Maret 2021 belum punya baris saldo awal di database,
+      // jadi tampilkan baris virtual agar running saldo dimulai dari saldo awal.
+      let processed = [...rawTransactions];
       if (!hasSaldoAwal) {
         processed = [
           {
             id: "virtual-saldo-awal",
             tanggalTransaksi: [targetTahun, targetBulan, 1],
             nomorBukti: "SALDO AWAL SANDUKA",
-            keterangan: `Saldo Sanduka Periode ${monthFilter}-${targetTahun}`,
-            debet: saldoAwalManual,
+            keterangan: `Saldo Awal Sanduka Periode ${months[targetBulan - 1]?.label} ${targetTahun}`,
+            debet: saldoAwal,
             kredit: 0,
             isVirtual: true,
+            jenis: "SALDO_AWAL",
           },
-          ...currentMonthData,
+          ...rawTransactions,
         ];
       }
 
-      // 4. Calculate running balance and totals for summary
       let currentBalance = 0;
-      let totalMasuk = 0;
-      let totalKeluar = 0;
-
       const transactionsWithBalance = processed.map((item) => {
-        const d = item.debet || 0;
-        const k = item.kredit || 0;
-
-        if (!item.isVirtual) {
-          totalMasuk += d;
-          totalKeluar += k;
-        }
-
+        const d = Number(item.debet) || 0;
+        const k = Number(item.kredit) || 0;
         currentBalance += d - k;
+
         return {
           ...item,
+          debet: d,
+          kredit: k,
           runningBalance: currentBalance,
           formattedDate: Array.isArray(item.tanggalTransaksi)
             ? `${String(item.tanggalTransaksi[2]).padStart(2, "0")}-${String(item.tanggalTransaksi[1]).padStart(2, "0")}-${item.tanggalTransaksi[0]}`
@@ -310,16 +460,21 @@ const KasSanduka = () => {
       });
 
       setTransactions(transactionsWithBalance);
+      setSelectedTransactionKeys(new Set());
       setSummary({
-        saldoAwal: saldoAwalManual,
+        saldoAwal,
         masuk: totalMasuk,
         keluar: totalKeluar,
-        saldoAkhir: currentBalance,
+        saldoAkhir,
       });
     } catch (error) {
+      if (requestId !== requestSeq.current) return;
       console.error("Error fetching ledger:", error);
+      toast.error("Gagal memuat data buku kas.");
     } finally {
-      setLoading(false);
+      if (requestId === requestSeq.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -381,15 +536,20 @@ const KasSanduka = () => {
     if (!confirmDelete) return;
 
     try {
-      if (jenis === "PEMASUKAN") {
+      if (String(jenis).toUpperCase() === "PEMASUKAN") {
         await GlobalApi.deletePemasukanSanduka(id);
-      } else if (jenis === "PENGELUARAN") {
+      } else if (String(jenis).toUpperCase() === "PENGELUARAN") {
         await GlobalApi.deletePengeluaranSanduka(id);
       } else {
         throw new Error("Jenis transaksi tidak dikenali");
       }
 
       toast.success("Data berhasil dihapus!");
+      setSelectedTransactionKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(`${String(jenis).toUpperCase()}-${id}`);
+        return next;
+      });
       fetchData();
     } catch (error) {
       console.error("Gagal menghapus:", error);
@@ -425,7 +585,11 @@ const KasSanduka = () => {
         pos: data.posPenerimaan || data.posPengeluaran || "",
         setoranBulan: data.setoranBulan,
         setoranTahun: data.setoranTahun,
-        jenis: data.jenisPenerimaan || data.jenisPengeluaran || "",
+        jenis:
+          data.jenisPenerimaan ||
+          data.jenisPegeluaran ||
+          data.jenisPengeluaran ||
+          "",
         cabang: data.cabang,
         nominal: data.nominal,
         keterangan: data.keterangan,
@@ -464,16 +628,19 @@ const KasSanduka = () => {
         await GlobalApi.updatePemasukanKasSanduka(editForm.id, payload);
       } else if (editJenis === "PENGELUARAN") {
         const payload = {
+          id: editForm.id,
+          nomorBukti: editForm.nomorBukti,
           tanggalTransaksi: editForm.tanggalTransaksi,
           posPengeluaran: editForm.pos,
           setoranBulan: Number(month),
           setoranTahun: Number(year),
-          jenisPengeluaran: editForm.jenis, // ⚠️ pastikan ini BENAR
-          cabang: editForm.cabang,
+          // Nama property mengikuti field entity lama: jenisPegeluaran.
+          jenisPegeluaran: editForm.jenis,
+          cabang: editForm.cabang || "Pusat",
           nominal: Number(editForm.nominal),
           yangMeninggal: editForm.yangMeninggal || "",
           namaPenerima: editForm.namaPenerima || "",
-          keterangan: editForm.keterangan,
+          keterangan: editForm.keterangan || "",
         };
 
         await GlobalApi.updatePengeluaranKasSanduka(editForm.id, payload);
@@ -540,11 +707,140 @@ const KasSanduka = () => {
       maximumFractionDigits: 0,
     }).format(val || 0);
 
+  // Warna & label per jenis transaksi: pemasukan (D-) hijau, pengeluaran (K-) merah, saldo awal kuning
+  const getTransactionMeta = (t) => {
+    const nomor = String(t.nomorBukti || "").toUpperCase();
+    const jenis = String(t.jenis || "").toUpperCase();
+    const isSaldoAwal =
+      t.isVirtual || jenis === "SALDO_AWAL" || nomor.includes("SALDO AWAL");
+
+    if (isSaldoAwal) {
+      return {
+        isSaldoAwal: true,
+        row: "bg-amber-50/70 hover:bg-amber-100/80",
+        border: "border-l-amber-500",
+        badge: "bg-amber-100 text-amber-800 border-amber-200",
+        code: "text-amber-800",
+        label: "SALDO AWAL",
+      };
+    }
+
+    if (jenis === "PENGELUARAN") {
+      return {
+        isSaldoAwal: false,
+        row: "bg-rose-50/50 hover:bg-rose-100/70",
+        border: "border-l-rose-500",
+        badge: "bg-rose-100 text-rose-700 border-rose-200",
+        code: "text-rose-700",
+        label: "KELUAR",
+      };
+    }
+
+    return {
+      isSaldoAwal: false,
+      row: "bg-emerald-50/40 hover:bg-emerald-100/70",
+      border: "border-l-emerald-500",
+      badge: "bg-emerald-100 text-emerald-700 border-emerald-200",
+      code: "text-emerald-700",
+      label: "MASUK",
+    };
+  };
+
+  const getJumlahAnggotaTransaksi = (transaction) => {
+    if (!transaction) return null;
+    const cabang =
+      extractCabangFromKeterangan(transaction.keterangan) ||
+      String(transaction.cabang || "").trim().toUpperCase();
+    if (!cabang) return null;
+    const total = jumlahAnggotaByCabang[cabang];
+    return Number.isFinite(Number(total)) ? Number(total) : null;
+  };
+
+  const withJumlahAnggota = (transaction, text) => {
+    const base = formatLedgerText(text);
+    const total = getJumlahAnggotaTransaksi(transaction);
+    if (total == null) return base;
+    return `${base} (${total.toLocaleString("id-ID")} anggota)`;
+  };
+
   const filteredTransactions = transactions.filter(
     (t) =>
       t.keterangan?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       t.nomorBukti?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
+  const selectableTransactions = filteredTransactions.filter(
+    (t) => !getTransactionMeta(t).isSaldoAwal && t.id != null,
+  );
+  const allVisibleTransactionsSelected =
+    selectableTransactions.length > 0 &&
+    selectableTransactions.every((t) =>
+      selectedTransactionKeys.has(getTransactionSelectionKey(t)),
+    );
+
+  const toggleSelectAllVisible = () => {
+    setSelectedTransactionKeys((prev) => {
+      const next = new Set(prev);
+      if (allVisibleTransactionsSelected) {
+        selectableTransactions.forEach((t) =>
+          next.delete(getTransactionSelectionKey(t)),
+        );
+      } else {
+        selectableTransactions.forEach((t) =>
+          next.add(getTransactionSelectionKey(t)),
+        );
+      }
+      return next;
+    });
+  };
+
+  const toggleTransactionSelection = (transaction) => {
+    const key = getTransactionSelectionKey(transaction);
+    setSelectedTransactionKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    const selected = transactions.filter(
+      (t) =>
+        t.id != null &&
+        !getTransactionMeta(t).isSaldoAwal &&
+        selectedTransactionKeys.has(getTransactionSelectionKey(t)),
+    );
+    if (selected.length === 0) {
+      toast.error("Pilih transaksi yang akan dihapus terlebih dahulu.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Hapus ${selected.length} transaksi yang dipilih? Data yang dihapus tidak dapat dikembalikan.`,
+      )
+    ) {
+      return;
+    }
+
+    setDeletingSelected(true);
+    const results = await Promise.allSettled(
+      selected.map((t) =>
+        String(t.jenis).toUpperCase() === "PEMASUKAN"
+          ? GlobalApi.deletePemasukanSanduka(t.id)
+          : GlobalApi.deletePengeluaranSanduka(t.id),
+      ),
+    );
+    const deletedCount = results.filter((r) => r.status === "fulfilled").length;
+    const failedCount = results.length - deletedCount;
+    setSelectedTransactionKeys(new Set());
+    if (failedCount === 0) {
+      toast.success(`${deletedCount} transaksi berhasil dihapus.`);
+    } else {
+      toast.error(`${deletedCount} terhapus, ${failedCount} gagal dihapus.`);
+    }
+    await fetchData();
+    setDeletingSelected(false);
+  };
 
   const exportToExcel = () => {
     try {
@@ -565,7 +861,7 @@ const KasSanduka = () => {
           i + 1,
           t.formattedDate,
           t.nomorBukti || "-",
-          t.keterangan || "-",
+          withJumlahAnggota(t, t.keterangan),
           t.debet,
           t.kredit,
           t.runningBalance,
@@ -669,16 +965,36 @@ const KasSanduka = () => {
   const handleSubmitOut = async (e) => {
     e.preventDefault();
     const isSantunanDuka = formOut.posPengeluaran === "Santunan Duka Anggota";
-    if (!formOut.posPengeluaran || (!isSantunanDuka && !formOut.cabang) || formOut.nominal <= 0) {
+    if (isOperationalSelected && operationalCalc.loading) {
+      toast.error("Tunggu perhitungan pemasukan bulanan selesai.");
+      return;
+    }
+    if (isOperationalSelected && operationalCalc.error) {
+      toast.error(operationalCalc.error);
+      return;
+    }
+    if (
+      !formOut.posPengeluaran ||
+      (!isSantunanDuka && !isOperationalSelected && !formOut.cabang) ||
+      formOut.nominal <= 0
+    ) {
       toast.error("Harap isi semua field yang wajib!");
       return;
     }
     setSubmitting(true);
     try {
 
-      // Build auto keterangan for Santunan Duka
+      // Buat keterangan otomatis untuk pos khusus.
       let autoKeterangan = formOut.keterangan;
-      if (isSantunanDuka) {
+      if (isOperationalSelected) {
+        const bulanObj = months.find((m) => m.label === formOut.pengeluaranBulan);
+        autoKeterangan = `Pengeluaran Operasional Sanduka 15% dari total pemasukan ${formOut.pengeluaranBulan} ${formOut.pengeluaranTahun} (${formatCurrency(operationalCalc.income)} × 15%)${formOut.keterangan ? ` - ${formOut.keterangan}` : ""}`;
+        if (!bulanObj) {
+          toast.error("Periode pengeluaran tidak valid.");
+          setSubmitting(false);
+          return;
+        }
+      } else if (isSantunanDuka) {
         const detailDuka = `Santunan Duka ${formOut.bulanMeninggal} ${formOut.tahunMeninggal}`;
         const infoAlmarhum = formOut.yangMeninggal ? ` - Almarhum/Almarhumah: ${formOut.yangMeninggal}` : "";
         const infoPenerima = formOut.namaPenerima ? ` - Penerima: ${formOut.namaPenerima}` : "";
@@ -731,6 +1047,109 @@ const KasSanduka = () => {
 
   return (
     <div className="space-y-6">
+      <style>{`
+        .sanduka-print-report { display: none; }
+        @media print {
+          @page { size: landscape; margin: 12mm; }
+          body * { visibility: hidden !important; }
+          .sanduka-print-report,
+          .sanduka-print-report * { visibility: visible !important; }
+          .sanduka-print-report {
+            display: block !important;
+            position: absolute !important;
+            inset: 0 auto auto 0 !important;
+            width: 100% !important;
+            padding: 0 !important;
+            color: #172033 !important;
+            background: #fff !important;
+            font-family: Arial, Helvetica, sans-serif !important;
+            font-size: 10pt !important;
+          }
+          .sanduka-print-report h1,
+          .sanduka-print-report h2,
+          .sanduka-print-report p { margin: 0; }
+          .sanduka-print-report .report-heading {
+            border-bottom: 2px solid #0f766e;
+            padding-bottom: 9px;
+            margin-bottom: 12px;
+            text-align: center;
+          }
+          .sanduka-print-report .report-heading h1 {
+            font-size: 17pt;
+            line-height: 1.15;
+            font-weight: 800;
+            letter-spacing: 1px;
+          }
+          .sanduka-print-report .report-heading h2 {
+            margin-top: 3px;
+            font-size: 11pt;
+            font-weight: 700;
+          }
+          .sanduka-print-report .report-heading p {
+            margin-top: 5px;
+            font-size: 9pt;
+            color: #475569;
+          }
+          .sanduka-print-report .report-summary {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin: 10px 0 14px;
+          }
+          .sanduka-print-report .report-summary div {
+            border: 1px solid #cbd5e1;
+            border-radius: 5px;
+            padding: 7px 9px;
+          }
+          .sanduka-print-report .report-summary span {
+            display: block;
+            font-size: 8pt;
+            color: #475569;
+            text-transform: uppercase;
+          }
+          .sanduka-print-report .report-summary strong {
+            display: block;
+            margin-top: 3px;
+            font-size: 11pt;
+          }
+          .sanduka-print-report table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+          }
+          .sanduka-print-report th {
+            padding: 7px 6px;
+            border: 1px solid #64748b;
+            background: #e2e8f0 !important;
+            color: #0f172a !important;
+            font-size: 8.5pt;
+            text-align: center;
+            text-transform: uppercase;
+          }
+          .sanduka-print-report td {
+            padding: 6px;
+            border: 1px solid #cbd5e1;
+            font-size: 9pt;
+            vertical-align: top;
+            overflow-wrap: anywhere;
+          }
+          .sanduka-print-report tbody tr { break-inside: avoid; }
+          .sanduka-print-report .report-description { font-style: italic; }
+          .sanduka-print-report .report-number { text-align: right; white-space: nowrap; }
+          .sanduka-print-report tfoot td {
+            background: #f1f5f9 !important;
+            font-weight: 800;
+          }
+          .sanduka-print-report .report-footer {
+            margin-top: 10px;
+            padding-top: 5px;
+            border-top: 1px solid #94a3b8;
+            color: #475569;
+            font-size: 8pt;
+            text-align: center;
+          }
+        }
+      `}</style>
       <Toaster position="top-center" />
 
       {/* Page Title */}
@@ -893,15 +1312,44 @@ const KasSanduka = () => {
             <div className="w-8 h-8 rounded-lg bg-emerald-500 text-white flex items-center justify-center shadow-lg shadow-emerald-100 no-print">
               <FaFileExport className="text-xs" />
             </div>
-            <h3 className="text-base md:text-lg font-bold text-slate-900 uppercase tracking-tight">
+            <h3 className="text-lg md:text-xl font-extrabold text-slate-900 uppercase tracking-tight">
               Jurnal Transaksi{" "}
               <span className="text-emerald-700 ml-1">
                 {months.find((m) => m.value === monthFilter)?.label}{" "}
                 {yearFilter}
               </span>
             </h3>
+            <div className="hidden xl:flex items-center gap-3 ml-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                Masuk (D-)
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                Keluar (K-)
+              </span>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                Saldo Awal
+              </span>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {selectedTransactionKeys.size > 0 && (
+              <button
+                type="button"
+                onClick={handleBulkDelete}
+                disabled={deletingSelected}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-rose-200 transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {deletingSelected ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                ) : (
+                  <FaTrash size={14} />
+                )}
+                <span>Hapus Terpilih ({selectedTransactionKeys.size})</span>
+              </button>
+            )}
             <button
               onClick={exportToExcel}
               className="flex items-center space-x-2 px-3 py-2 bg-white border border-slate-300 text-slate-700 rounded-lg text-xs sm:text-sm font-bold hover:border-emerald-600 hover:text-emerald-700 transition-all shadow-sm uppercase tracking-wide"
@@ -921,20 +1369,30 @@ const KasSanduka = () => {
           </div>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
+          <table className="w-full min-w-[1320px] text-left border-collapse">
             <thead>
-              <tr className="bg-slate-100 text-xs uppercase font-bold text-slate-700 tracking-wider border-b border-slate-200">
-                <th className="px-4 py-4 text-center w-24">Tgl Transaksi</th>
-                <th className="px-4 py-4">Nomor Bukti / Keterangan</th>
-                <th className="px-4 py-4 text-right">Debet</th>
-                <th className="px-4 py-4 text-right">Kredit</th>
-                <th className="px-4 py-4 text-right">Running Saldo</th>
-                <th className="px-4 py-4 text-center print:hidden w-20">
+              <tr className="bg-slate-100 text-sm uppercase font-bold text-slate-800 tracking-wide border-b border-slate-200">
+                <th className="px-3 py-4 text-center print:hidden w-14">
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua transaksi yang tampil"
+                    checked={allVisibleTransactionsSelected}
+                    disabled={selectableTransactions.length === 0}
+                    onChange={toggleSelectAllVisible}
+                    className="h-5 w-5 cursor-pointer accent-rose-600 disabled:cursor-not-allowed"
+                  />
+                </th>
+                <th className="px-5 py-4 text-center whitespace-nowrap w-32">Tgl Transaksi</th>
+                <th className="px-5 py-4 min-w-[420px]">Nomor Bukti / Keterangan</th>
+                <th className="px-5 py-4 text-right whitespace-nowrap">Debet</th>
+                <th className="px-5 py-4 text-right whitespace-nowrap">Kredit</th>
+                <th className="px-5 py-4 text-right whitespace-nowrap">Running Saldo</th>
+                <th className="px-5 py-4 text-center print:hidden w-48">
                   Aksi
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-emerald-100/70">
               {loading ? (
                 Array(10)
                   .fill(0)
@@ -946,61 +1404,104 @@ const KasSanduka = () => {
                     </tr>
                   ))
               ) : filteredTransactions.length > 0 ? (
-                filteredTransactions.map((t, i) => (
-                  <tr
-                    key={t.id || i}
-                    className={`hover:bg-slate-50/80 transition-all group ${t.isVirtual ? "bg-amber-50/20" : ""}`}
-                  >
-                    <td className="px-4 py-3 text-xs sm:text-sm font-semibold text-slate-600 text-center whitespace-nowrap">
-                      {t.formattedDate}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div
-                        className={`text-sm font-bold ${t.isVirtual ? "text-amber-700" : "text-slate-900"} leading-snug mb-1`}
+                filteredTransactions.map((t, i) => {
+                  const meta = getTransactionMeta(t);
+                  const description = getLedgerDescription(t.keterangan);
+                  const jumlahAnggota = getJumlahAnggotaTransaksi(t);
+                  return (
+                    <tr
+                      key={`${t.jenis || "transaksi"}-${t.id || i}`}
+                      className={`group transition-colors duration-150 ${meta.row} ${selectedTransactionKeys.has(getTransactionSelectionKey(t)) ? "ring-1 ring-inset ring-rose-300" : ""}`}
+                    >
+                      <td className="px-3 py-3 text-center print:hidden">
+                        {!meta.isSaldoAwal && t.id != null ? (
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih transaksi ${t.nomorBukti || t.id}`}
+                            checked={selectedTransactionKeys.has(getTransactionSelectionKey(t))}
+                            onChange={() => toggleTransactionSelection(t)}
+                            className="h-5 w-5 cursor-pointer accent-rose-600"
+                          />
+                        ) : null}
+                      </td>
+                      <td
+                        className={`px-5 py-4 text-sm md:text-base font-semibold text-slate-700 text-center whitespace-nowrap border-l-4 ${meta.border}`}
                       >
-                        {t.nomorBukti || "-"}
-                      </div>
-                      <div className="text-xs sm:text-sm text-slate-600 font-medium leading-snug">
-                        {t.keterangan}{" "}
-                        {/* {t.cabang  || "-"} */}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right text-sm font-bold text-emerald-700 whitespace-nowrap">
-                      {t.debet > 0 ? formatCurrency(t.debet) : "Rp 0"}
-                    </td>
-                    <td className="px-4 py-3 text-right text-sm font-bold text-rose-700 whitespace-nowrap">
-                      {t.kredit > 0 ? formatCurrency(t.kredit) : "Rp 0"}
-                    </td>
-                    <td className="px-4 py-3 text-right text-sm font-bold text-slate-900 bg-slate-50/60 whitespace-nowrap">
-                      {formatCurrency(t.runningBalance)}
-                    </td>
-                    <td className="px-4 py-3 text-center print:hidden">
-                      {!t.isVirtual ? (
-                        <div className="flex items-center justify-center space-x-1">
-                          <button
-                            onClick={() => {
-                              console.log("KLIK EDIT:", t.id, t.jenis);
-                              handleEditClick(t.id, t.jenis);
-                            }}
-                            className="w-8 h-8 flex items-center justify-center text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
+                        {t.formattedDate}
+                      </td>
+                      <td className="px-5 py-4">
+                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-1 rounded-md border text-[11px] font-extrabold uppercase tracking-wider ${meta.badge}`}
                           >
-                            <FaEdit size={13} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteRow(t.id, t.jenis)}
-                            className="w-8 h-8 flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg transition-all"
+                            {meta.label}
+                          </span>
+                          <span
+                            className={`text-base md:text-lg font-extrabold ${meta.code} leading-snug break-all`}
                           >
-                            <FaTrash size={13} />
-                          </button>
+                            {formatLedgerText(t.nomorBukti)}
+                          </span>
                         </div>
-                      ) : (
-                        <span className="text-xs font-bold bg-amber-100 text-amber-800 px-2 py-1 rounded uppercase tracking-wide shadow-sm">
-                          System
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                        <div className="mt-1 text-sm md:text-base leading-relaxed break-words">
+                          <span className="font-semibold italic text-slate-800">
+                            {description.title}
+                          </span>
+                          {description.note && (
+                            <span className="font-medium italic text-slate-600">
+                              {` — ${description.note}`}
+                            </span>
+                          )}
+                          {description.source && (
+                            <span className="mt-1 flex w-fit items-center rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold not-italic text-emerald-800">
+                              Referensi: {description.source}
+                            </span>
+                          )}
+                          {jumlahAnggota != null && (
+                            <span className="mt-1 ml-0 sm:ml-1.5 inline-flex w-fit items-center rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-bold not-italic text-sky-800">
+                              Jumlah Anggota:{" "}
+                              {jumlahAnggota.toLocaleString("id-ID")}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-5 py-4 text-right text-base md:text-lg font-extrabold text-emerald-700 whitespace-nowrap">
+                        {t.debet > 0 ? formatCurrency(t.debet) : "Rp 0"}
+                      </td>
+                      <td className="px-5 py-4 text-right text-base md:text-lg font-extrabold text-rose-700 whitespace-nowrap">
+                        {t.kredit > 0 ? formatCurrency(t.kredit) : "Rp 0"}
+                      </td>
+                      <td className="px-5 py-4 text-right text-base md:text-lg font-extrabold text-slate-900 whitespace-nowrap">
+                        {formatCurrency(t.runningBalance)}
+                      </td>
+                      <td className="px-5 py-4 text-center print:hidden">
+                        {!meta.isSaldoAwal ? (
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEditClick(t.id, t.jenis)}
+                              title="Edit transaksi"
+                              className="inline-flex min-h-11 min-w-24 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-700 shadow-sm transition hover:bg-indigo-50 hover:border-indigo-300"
+                            >
+                              <FaEdit size={14} /> <span>Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteRow(t.id, t.jenis)}
+                              title="Hapus transaksi"
+                              className="inline-flex min-h-11 min-w-24 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-extrabold text-rose-700 shadow-sm transition hover:bg-rose-50 hover:border-rose-300"
+                            >
+                              <FaTrash size={14} /> <span>Hapus</span>
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-xs font-bold bg-amber-100 text-amber-800 px-2 py-1 rounded uppercase tracking-wide shadow-sm">
+                            System
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td
@@ -1020,7 +1521,7 @@ const KasSanduka = () => {
             {/* Table Footer - Compact Total */}
             {!loading && filteredTransactions.length > 0 && (
               <tfoot className="bg-slate-900 text-white">
-                <tr className="font-bold text-xs sm:text-sm">
+                <tr className="font-extrabold text-sm md:text-base">
                   <td
                     colSpan="3"
                     className="px-4 py-4 uppercase tracking-wider text-slate-100"
@@ -1043,6 +1544,81 @@ const KasSanduka = () => {
           </table>
         </div>
       </div>
+
+      {/* Tata letak khusus laporan cetak, berbeda dari tampilan tabel layar. */}
+      <section className="sanduka-print-report" aria-hidden="true">
+        <header className="report-heading">
+          <h1>PGRI KABUPATEN JEPARA</h1>
+          <h2>LAPORAN BUKU KAS SANDUKA</h2>
+          <p>
+            Periode {months.find((m) => m.value === monthFilter)?.label} {yearFilter}
+            {searchQuery.trim() ? ` · Filter: ${searchQuery.trim()}` : ""}
+          </p>
+        </header>
+        <div className="report-summary">
+          <div>
+            <span>Saldo Awal</span>
+            <strong>{formatCurrency(summary.saldoAwal)}</strong>
+          </div>
+          <div>
+            <span>Total Pemasukan</span>
+            <strong>{formatCurrency(summary.masuk)}</strong>
+          </div>
+          <div>
+            <span>Total Pengeluaran</span>
+            <strong>{formatCurrency(summary.keluar)}</strong>
+          </div>
+          <div>
+            <span>Saldo Akhir</span>
+            <strong>{formatCurrency(summary.saldoAkhir)}</strong>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style={{ width: "8%" }}>Tanggal</th>
+              <th style={{ width: "14%" }}>Nomor Bukti</th>
+              <th style={{ width: "9%" }}>Jenis</th>
+              <th style={{ width: "37%" }}>Keterangan</th>
+              <th style={{ width: "11%" }}>Debet</th>
+              <th style={{ width: "11%" }}>Kredit</th>
+              <th style={{ width: "10%" }}>Saldo</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredTransactions.map((t, i) => (
+              <tr key={`print-${t.jenis || "transaksi"}-${t.id || i}`}>
+                <td>{t.formattedDate || "-"}</td>
+                <td>{formatLedgerText(t.nomorBukti)}</td>
+                <td>{getTransactionMeta(t).label}</td>
+                <td className="report-description">
+                  {withJumlahAnggota(t, t.keterangan)}
+                </td>
+                <td className="report-number">
+                  {t.debet > 0 ? formatCurrency(t.debet) : "-"}
+                </td>
+                <td className="report-number">
+                  {t.kredit > 0 ? formatCurrency(t.kredit) : "-"}
+                </td>
+                <td className="report-number">
+                  {formatCurrency(t.runningBalance)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan="4">TOTAL PERIODE</td>
+              <td className="report-number">{formatCurrency(summary.masuk)}</td>
+              <td className="report-number">{formatCurrency(summary.keluar)}</td>
+              <td className="report-number">{formatCurrency(summary.saldoAkhir)}</td>
+            </tr>
+          </tfoot>
+        </table>
+        <div className="report-footer">
+          Dokumen laporan keuangan · PGRI Kabupaten Jepara · Dicetak {new Date().toLocaleDateString("id-ID")}
+        </div>
+      </section>
 
       {/* Modal Input Pemasukan */}
       <AnimatePresence>
@@ -1299,7 +1875,7 @@ const KasSanduka = () => {
                       onChange={(e) =>
                         setFormIn({ ...formIn, keterangan: e.target.value })
                       }
-                      placeholder="Keterangan tambahan (mis: Iuran Sanduka anggota Mei 2024)"
+                      placeholder="Keterangan tambahan (mis: Sumbangan Sanduka anggota Mei 2024)"
                       className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-emerald-500/10 focus:border-emerald-500 outline-none font-medium text-sm sm:text-base text-slate-800 placeholder:text-slate-500 h-24 resize-none transition-all"
                     />
                   </div>
@@ -1434,23 +2010,44 @@ const KasSanduka = () => {
                         required
                         value={formOut.posPengeluaran}
                         onChange={(e) =>
-                          setFormOut({
-                            ...formOut,
+                          setFormOut((prev) => ({
+                            ...prev,
                             posPengeluaran: e.target.value,
-                          })
+                            ...(e.target.value
+                              .toLowerCase()
+                              .includes("pengeluaran operasional sanduka") && {
+                              cabang: "Pusat",
+                            }),
+                          }))
                         }
                         className="w-full pl-12 pr-4 py-3.5 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none font-semibold text-sm sm:text-base text-slate-800 appearance-none transition-all"
                       >
                         <option value="">Pilih Pos</option>
-                        {posPengeluaranList.map((p) => (
-                          <option key={p.id} value={p.namaPosPengeluaran}>
-                            {p.namaPosPengeluaran}
+                        {posPengeluaranList.map((p) => {
+                          const isOperasional = String(p.namaPosPengeluaran || "")
+                            .toLowerCase()
+                            .includes("pengeluaran operasional sanduka");
+                          return (
+                            <option key={p.id} value={p.namaPosPengeluaran}>
+                              {isOperasional
+                                ? "Pengeluaran Operasional Sanduka — 15% Pemasukan"
+                                : p.namaPosPengeluaran}
+                            </option>
+                          );
+                        })}
+                        {!posPengeluaranList.some((p) =>
+                          String(p.namaPosPengeluaran || "")
+                            .toLowerCase()
+                            .includes("pengeluaran operasional sanduka"),
+                        ) && (
+                          <option value="Pengeluaran Operasional Sanduka">
+                            Pengeluaran Operasional Sanduka — 15% Pemasukan
                           </option>
-                        ))}
+                        )}
                       </select>
                     </div>
                   </div>
-                  {!isSantunanDukaSelected && (
+                  {!isSantunanDukaSelected && !isOperationalSelected && (
                     <div>
                       <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                         Cabang
@@ -1527,6 +2124,61 @@ const KasSanduka = () => {
                   </div>
                 </div>
 
+                {isOperationalSelected && (
+                  <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h4 className="text-sm font-extrabold text-amber-900">
+                          Operasional Sanduka · 15%
+                        </h4>
+                        <p className="mt-1 text-xs leading-relaxed text-amber-800">
+                          Nominal dihitung otomatis dari seluruh pemasukan pada
+                          periode yang dipilih. Silakan periksa lalu simpan.
+                        </p>
+                      </div>
+                      {operationalCalc.loading && (
+                        <span className="mt-1 h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-amber-300 border-t-amber-700" />
+                      )}
+                    </div>
+                    {operationalCalc.error ? (
+                      <p className="mt-3 rounded-xl bg-rose-100 px-3 py-2 text-xs font-semibold text-rose-800">
+                        {operationalCalc.error}
+                      </p>
+                    ) : (
+                      <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="rounded-xl bg-white/80 p-3">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Total Pemasukan
+                          </span>
+                          <strong className="mt-1 block text-sm text-slate-800">
+                            {operationalCalc.loading
+                              ? "Menghitung..."
+                              : formatCurrency(operationalCalc.income)}
+                          </strong>
+                        </div>
+                        <div className="rounded-xl bg-white/80 p-3">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Persentase
+                          </span>
+                          <strong className="mt-1 block text-sm text-slate-800">
+                            15%
+                          </strong>
+                        </div>
+                        <div className="rounded-xl bg-white/80 p-3">
+                          <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                            Nominal Operasional
+                          </span>
+                          <strong className="mt-1 block text-sm text-rose-700">
+                            {operationalCalc.loading
+                              ? "Menghitung..."
+                              : formatCurrency(operationalCalc.nominal)}
+                          </strong>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div>
                   <label className="text-xs sm:text-sm font-semibold text-slate-700 uppercase tracking-wider mb-2 block px-1">
                     Nominal (Rp)
@@ -1539,6 +2191,7 @@ const KasSanduka = () => {
                       type="number"
                       required
                       min="0"
+                      readOnly={isOperationalSelected}
                       value={formOut.nominal}
                       onChange={(e) =>
                         setFormOut({

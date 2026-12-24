@@ -505,6 +505,14 @@ const getAllAdmin = (page = 0, size = 10, nama = "", email = "") => {
   }
   return axiosClient.get(`/api/register-admin/all${query}`);
 };
+const getLoginLog = async () => {
+  const response = await axiosClient.get(`/api/login-log`);
+  return response.data;
+};
+const pingActivity = async () => {
+  const response = await axiosClient.post(`/api/auth/heartbeat`);
+  return response.data;
+};
 const createAdmin = async (adminData) => {
   try {
     const formData = new FormData();
@@ -1482,6 +1490,22 @@ const getBalancingSummaryPerCabang = async (bulan = null, tahun = null) => {
   }
 };
 
+// Ringan: hanya jumlah anggota & total target sanduka per cabang (untuk laporan)
+const getTargetAnggotaPerCabang = async (bulan = null, tahun = null) => {
+  try {
+    const params = new URLSearchParams();
+    if (bulan) params.append("bulan", bulan);
+    if (tahun) params.append("tahun", tahun);
+
+    const url = `/api/potongan-gaji/balancing/target-anggota?${params.toString()}`;
+    const response = await axiosClient.get(url);
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching target anggota per cabang:", error);
+    throw error;
+  }
+};
+
 const getCountAnggotaPotonganBank = async (bulan, tahun) => {
   const params = new URLSearchParams();
   params.append("bulan", bulan);
@@ -2195,10 +2219,9 @@ const getAnggotaMeninggal = async (year, month) => {
 const keluarAnggota = async (anggotaId, keterangan) => {
   try {
     const response = await axiosClient.put(
-      `api/mutasi-anggota/${anggotaId}/keluar`,
-      {
-        keterangan: keterangan,
-      },
+      `api/mutasi-anggota/${anggotaId}/keluar?keterangan=${encodeURIComponent(
+        keterangan || "",
+      )}`,
     );
     return response.data;
   } catch (error) {
@@ -2241,6 +2264,65 @@ const mutasiCabangUnitKerja = async (
   }
 };
 
+// Verifikasi penerimaan mutasi (oleh cabang tujuan)
+const getPendingMutasi = async (cabang = "") => {
+  try {
+    const response = await axiosClient.get("/api/verifikasi-mutasi/pending", {
+      params: cabang ? { cabang } : {},
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching pending mutasi:", error);
+    throw error;
+  }
+};
+
+const getPendingMutasiCount = async (cabang = "") => {
+  try {
+    const response = await axiosClient.get("/api/verifikasi-mutasi/count", {
+      params: cabang ? { cabang } : {},
+    });
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching pending mutasi count:", error);
+    throw error;
+  }
+};
+
+const terimaMutasi = async (id, user = "", cabang = "") => {
+  try {
+    const params = {};
+    if (user) params.user = user;
+    if (cabang) params.cabang = cabang;
+    const response = await axiosClient.put(
+      `/api/verifikasi-mutasi/${id}/terima`,
+      null,
+      { params },
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error menerima mutasi:", error);
+    throw error;
+  }
+};
+
+const tolakMutasi = async (id, user = "", cabang = "") => {
+  try {
+    const params = {};
+    if (user) params.user = user;
+    if (cabang) params.cabang = cabang;
+    const response = await axiosClient.put(
+      `/api/verifikasi-mutasi/${id}/tolak`,
+      null,
+      { params },
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error menolak mutasi:", error);
+    throw error;
+  }
+};
+
 // AKSI Pelaporan Anggota
 const batalLaporanById = async (id) => {
   try {
@@ -2249,6 +2331,16 @@ const batalLaporanById = async (id) => {
     return response.data;
   } catch (error) {
     console.error("Error saat membatalkan laporan:", error);
+    throw error.response?.data || error.message;
+  }
+};
+
+const deleteLaporanById = async (id) => {
+  try {
+    const response = await axiosClient.delete(`/api/laporan/${id}`);
+    return response.data;
+  } catch (error) {
+    console.error("Error saat menghapus laporan:", error);
     throw error.response?.data || error.message;
   }
 };
@@ -2303,6 +2395,16 @@ const getAllHistoryData = async (page = 0, size = 10) => {
     return response.data;
   } catch (error) {
     console.error("Error fetching all history data:", error);
+    throw error;
+  }
+};
+
+const deleteHistoryById = async (id) => {
+  try {
+    const response = await axiosClient.delete(`/api/history/${id}`);
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting history data:", error);
     throw error;
   }
 };
@@ -3116,6 +3218,32 @@ const getTableKasSanduka = async (bulan, tahun, cabang = "") => {
     return response.data;
   } catch (error) {
     console.error("Error fetching table kas sanduka:", error);
+    throw error;
+  }
+};
+
+// Saldo kas sanduka (saldo awal, pemasukan, pengeluaran, saldo akhir) dalam 1 request
+const getSaldoKasSanduka = async (bulan, tahun) => {
+  try {
+    const response = await axiosClient.get(
+      `/api/ringkasan-saldo?bulan=${bulan}&tahun=${tahun}`,
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching saldo kas sanduka:", error);
+    throw error;
+  }
+};
+
+// Rekap pemasukan & pengeluaran per bulan dalam 1 tahun (1 request)
+const getRekapTahunanSanduka = async (tahun) => {
+  try {
+    const response = await axiosClient.get(
+      `/api/rekap-transaksi-sanduka/tahunan?tahun=${tahun}`,
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching rekap tahunan sanduka:", error);
     throw error;
   }
 };
@@ -4805,6 +4933,10 @@ export default {
   keluarAnggota,
   pensiunAnggota,
   mutasiCabangUnitKerja,
+  getPendingMutasi,
+  getPendingMutasiCount,
+  terimaMutasi,
+  tolakMutasi,
   getLainlain,
   getByNIP,
   getKeteranganLainlain,
@@ -4816,6 +4948,7 @@ export default {
   getPemasukanUangMasukById,
   editPemasukanUangMasuk,
   batalLaporanById,
+  deleteLaporanById,
   verifikasiLaporanById,
   createKwitansiByIdAndNpa,
   getKwitansiByIdAndNpa,
@@ -4835,6 +4968,7 @@ export default {
   updateIuranById,
   createHistoryData,
   getAllHistoryData,
+  deleteHistoryById,
   getAdminById,
   updateAdminById,
   getDefaultIuranById,
@@ -4916,6 +5050,7 @@ export default {
   uploadSinkronBank,
   getTransaksiBankBalancing,
   getBalancingSummaryPerCabang,
+  getTargetAnggotaPerCabang,
   getCountAnggotaPotonganBank,
   getCountAnggotaSetorTunai,
   getCountAnggotaTerfilter,
@@ -4937,6 +5072,8 @@ export default {
   postPengeluaranSanduka,
   getPengeluaranKasSandukaById,
   getTableKasSanduka,
+  getSaldoKasSanduka,
+  getRekapTahunanSanduka,
   getRealisasiFromKasSanduka,
   deletePosPengeluaranSanduka,
   updatePengeluaranKasSanduka,
@@ -5051,4 +5188,6 @@ export default {
   getWeeklySiteVisitors,
   getAllDaftarPesertaEvent,
   toggleTerlewatSidebarGallery,
+  getLoginLog,
+  pingActivity,
 };

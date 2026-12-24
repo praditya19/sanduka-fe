@@ -13,98 +13,160 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import Image from "next/image";
 import dynamic from "next/dynamic";
 import GlobalApi from "@/app/_utils/GlobalApi";
-import toast, { Toaster } from "react-hot-toast";
 import { useRouter } from "next/navigation";
 import {
-  AiOutlineInfoCircle,
   AiOutlineEye,
   AiOutlineEyeInvisible,
-  AiOutlineWarning,
 } from "react-icons/ai";
 import {
   FaTimesCircle,
   FaCheckCircle,
   FaExclamationCircle,
   FaWhatsapp,
+  FaMapMarkerAlt,
+  FaCamera,
+  FaUpload,
+  FaArrowRight,
+  FaArrowLeft,
+  FaSpinner,
+  FaLocationArrow,
+  FaSearch,
+  FaClipboardCheck,
+  FaLock,
+  FaCheck,
 } from "react-icons/fa";
+import Link from "next/link";
 
-const MapComponent = dynamic(() => import("../../_components/MapComponent"), {
-  ssr: false,
-});
+const MapComponent = dynamic(
+  () => import("../../_components/MapComponent"),
+  { ssr: false },
+);
 
 const GOOGLE_MAPS_API_KEY =
   process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
 
-const NotificationPopup = ({ type, message, onClose }) => {
+const LOKASI_DRAFT_KEY = "sanduka_lokasi_draft_v1";
+
+const STEPS = [
+  { id: 1, title: "Syarat & Ketentuan", short: "Syarat" },
+  { id: 2, title: "Data Pribadi", short: "Pribadi" },
+  { id: 3, title: "Data Pekerjaan", short: "Pekerjaan" },
+  { id: 4, title: "Menunggu Verifikasi", short: "Verifikasi" },
+  { id: 5, title: "Selesai", short: "Selesai" },
+];
+
+const STEP2_FIELD_IDS = {
+  foto: "fotoSection",
+  email: "email",
+  password: "password",
+  npaPgri: "npaPgri",
+  nik: "nik",
+  namaLengkap: "namaLengkap",
+  tempatLahir: "tempatLahir",
+  tanggalLahir: "tanggalLahir",
+  jenisKelamin: "jenisKelaminField",
+  agama: "agamaField",
+  golonganDarah: "golonganDarahField",
+  kodePos: "kodePos",
+  nomorHp: "nomorHp",
+  alamat: "alamat",
+  lokasi: "lokasiSection",
+};
+
+const STEP3_LABELS = {
+  cabang: "Cabang/Kecamatan",
+  unitKerja: "Unit Kerja",
+  jabatan: "Jabatan",
+  tingkatSekolah: "Tingkat Sekolah",
+  statusSekolah: "Status Sekolah",
+  statusPegawai: "Status Pegawai",
+  tahunDiangkat: "Tahun Diangkat",
+  pangkatGolongan: "Pangkat Golongan",
+  pendidikanTerakhir: "Pendidikan Terakhir",
+  sertifikatPendidik: "Sertifikat Pendidik",
+  golonganJabatan: "Golongan Jabatan",
+  mengajar: "Mengajar",
+};
+
+const NotificationPopup = ({ type, title, message, details, onClose }) => {
   useEffect(() => {
     const timer = setTimeout(() => {
       onClose();
-    }, 3000);
-
+    }, details?.length ? 12000 : 4000);
     return () => clearTimeout(timer);
-  }, [onClose]);
+  }, [onClose, details]);
 
-  const getBgColor = () => {
-    switch (type) {
-      case "success":
-        return "bg-green-100";
-      case "error":
-        return "bg-red-100";
-      default:
-        return "bg-blue-100";
-    }
-  };
-
-  const getIcon = () => {
-    switch (type) {
-      case "success":
-        return <FaCheckCircle className="text-green-500 text-3xl" />;
-      case "error":
-        return <FaExclamationCircle className="text-red-500 text-3xl" />;
-      default:
-        return null;
-    }
-  };
-
-  const getTextColor = () => {
-    switch (type) {
-      case "success":
-        return "text-green-800";
-      case "error":
-        return "text-red-800";
-      default:
-        return "text-blue-800";
-    }
-  };
+  const isSuccess = type === "success";
+  const isError = type === "error";
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-[99999]">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center px-4">
       <div
-        className="absolute inset-0 bg-black opacity-50"
+        className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"
         onClick={onClose}
       ></div>
-      <div
-        className={`relative ${getBgColor()} rounded-lg p-8 shadow-xl z-10 w-[90%] max-w-sm text-center transform transition-all duration-300 ease-in-out`}
-      >
+      <div className="relative z-10 w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
         <button
           onClick={onClose}
-          className="absolute top-2 right-2 text-gray-500 hover:text-red-700 transition-colors"
-          aria-label="Close"
+          className="absolute right-3 top-3 rounded-full p-1 text-slate-400 transition hover:bg-slate-100 hover:text-rose-600"
+          aria-label="Tutup notifikasi"
+          type="button"
         >
-          <FaTimesCircle size={24} />
+          <FaTimesCircle size={22} />
         </button>
-
-        <div className="flex flex-col items-center space-y-4">
-          <div className="animate-bounce">{getIcon()}</div>
-
-          <h3 className={`text-xl font-bold ${getTextColor()}`}>
-            {type === "success" ? "Berhasil!" : "Gagal!"}
+        <div className="p-6 pt-8 text-center">
+          <div
+            className={`mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl ${
+              isSuccess
+                ? "bg-emerald-50 text-emerald-600"
+                : isError
+                  ? "bg-rose-50 text-rose-600"
+                  : "bg-sky-50 text-sky-600"
+            }`}
+          >
+            {isSuccess ? (
+              <FaCheckCircle className="h-7 w-7" />
+            ) : isError ? (
+              <FaExclamationCircle className="h-7 w-7" />
+            ) : (
+              <FaClipboardCheck className="h-7 w-7" />
+            )}
+          </div>
+          <h3
+            className={`text-lg font-bold ${
+              isSuccess
+                ? "text-emerald-700"
+                : isError
+                  ? "text-rose-700"
+                  : "text-slate-800"
+            }`}
+          >
+            {title || (isSuccess ? "Berhasil!" : isError ? "Gagal!" : "Info")}
           </h3>
+          <div className="mt-2 text-sm leading-relaxed text-slate-600">
+            {message}
+          </div>
 
-          <div className={`${getTextColor()} text-center`}>{message}</div>
+          {Array.isArray(details) && details.length > 0 && (
+            <div className="mt-4 max-h-56 overflow-y-auto rounded-2xl border border-rose-100 bg-rose-50/60 p-3 text-left">
+              <p className="mb-2 text-xs font-bold uppercase tracking-wide text-rose-700">
+                Yang belum terisi ({details.length})
+              </p>
+              <ul className="space-y-1.5">
+                {details.map((item, idx) => (
+                  <li
+                    key={`${item}-${idx}`}
+                    className="flex items-start gap-2 text-xs font-medium text-rose-800 sm:text-sm"
+                  >
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-rose-500" />
+                    <span className="break-words">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -126,313 +188,103 @@ const formatNomorWhatsapp = (value) => {
   return digits;
 };
 
+const onlyDigits = (value) => String(value || "").replace(/\D/g, "");
+
+const toDateOnly = (value) => {
+  if (!value) return null;
+  if (Array.isArray(value)) {
+    const [year, month, day] = value;
+    if (!year || !month || !day) return null;
+    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().split("T")[0];
+};
+
+const inputBase =
+  "h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:ring-2 focus:ring-teal-500/70 disabled:cursor-not-allowed disabled:bg-slate-50";
+const inputOk = `${inputBase} border-slate-300 focus:border-teal-500`;
+const inputErr = `${inputBase} border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-200`;
+
+const FieldLabel = ({ children, required, badge, optional }) => (
+  <Label className="mb-1.5 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-700">
+    <span>
+      {children}
+      {required && <span className="ml-0.5 text-rose-500">*</span>}
+    </span>
+    {badge && (
+      <span className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 ring-1 ring-inset ring-teal-100">
+        {badge}
+      </span>
+    )}
+    {optional && (
+      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+        Opsional
+      </span>
+    )}
+  </Label>
+);
+
+const FieldError = ({ error }) => {
+  if (!error) return null;
+  return (
+    <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-rose-600">
+      <FaExclamationCircle className="mt-0.5 h-3 w-3 shrink-0" />
+      <span>{error.message || "Wajib diisi"}</span>
+    </p>
+  );
+};
+
 const Page = () => {
-  const [latitude, setLatitude] = useState(0);
-  const [longitude, setLongitude] = useState(0);
-  const [error, setError] = useState("");
-  const [isClient, setIsClient] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [namaAnak, setNamaAnak] = useState([]);
+  const router = useRouter();
+
   const [step, setStep] = useState(2);
+  const [notification, setNotification] = useState(null);
+
+  // Foto
   const [selectedFile, setSelectedFile] = useState(null);
   const [preview, setPreview] = useState(null);
-  const [cabang, setCabang] = useState([]);
-  const [jabatan, setJabatan] = useState([]);
-  const [golonganJabatan, setGolonganJabatan] = useState([]);
-  const [unitKerja, setUnitKerja] = useState([]);
-  const [selectedCabang, setSelectedCabang] = useState("");
-  const [filteredUnitKerja, setFilteredUnitKerja] = useState([]);
   const [base64String, setBase64String] = useState("");
-  const [today, setToday] = useState("");
-  const router = useRouter();
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedUnitKerja, setSelectedUnitKerja] = useState("");
-  const [searchTermUnitKerja, setSearchTermUnitKerja] = useState("");
-  const [filteredUnitKerjaByCabang, setFilteredUnitKerjaByCabang] = useState(
-    [],
-  );
-  const [showDropdownUnitKerja, setShowDropdownUnitKerja] = useState(false);
-  const [allUnitKerja, setAllUnitKerja] = useState([]);
-  const dropdownRef = useRef(null);
-  const dropdownRefUnitKerja = useRef(null);
-  const [npaMessage, setNpaMessage] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const jenisKelaminRef = useRef(null);
-  const agamaRef = useRef(null);
-  const golonganDarahRef = useRef(null);
-  const tahunDiangkatRef = useRef(null);
-  const pangkatGolonganRef = useRef(null);
-  const jabatanRef = useRef();
-  const tingkatSekolahRef = useRef();
-  const statusSekolahRef = useRef();
-  const statusPegawaiRef = useRef();
-  const pendidikanTerakhirRef = useRef();
-  const sertifikatPendidikRef = useRef();
-  const golonganJabatanRef = useRef();
-  const [isSubmitClicked, setIsSubmitClicked] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const submitLockRef = useRef(false);
-  const [notification, setNotification] = useState(null);
+  const [fotoError, setFotoError] = useState("");
+
+  // Lokasi
+  const [latitude, setLatitude] = useState(0);
+  const [longitude, setLongitude] = useState(0);
   const [lokasiLabel, setLokasiLabel] = useState("");
   const [lokasiSearch, setLokasiSearch] = useState("");
   const [lokasiOptions, setLokasiOptions] = useState([]);
   const [searchingLokasi, setSearchingLokasi] = useState(false);
+  const [loadingLokasi, setLoadingLokasi] = useState(false);
+  const [lokasiTersimpan, setLokasiTersimpan] = useState(false);
 
-  const updateUnitKerja = (kecamatan) => {
-    const filteredUnitKerja = unitKerja.filter((item) => {
-      return item.cabang === kecamatan;
-    });
-    setFilteredUnitKerja(filteredUnitKerja);
-  };
+  // NPA
+  const [npaMessage, setNpaMessage] = useState(null);
+  const [npaTerdaftar, setNpaTerdaftar] = useState(false);
+  const npaTerdaftarRef = useRef(false);
+  const lastCheckedNpaRef = useRef("");
+  const [showPassword, setShowPassword] = useState(false);
 
-  useEffect(() => {
-    if (!allUnitKerja.length) return;
+  // Data referensi
+  const [cabang, setCabang] = useState([]);
+  const [jabatan, setJabatan] = useState([]);
+  const [golonganJabatan, setGolonganJabatan] = useState([]);
+  const [allUnitKerja, setAllUnitKerja] = useState([]);
+  const [filteredUnitKerjaByCabang, setFilteredUnitKerjaByCabang] = useState([]);
+  const [selectedCabang, setSelectedCabang] = useState("");
+  const [selectedUnitKerja, setSelectedUnitKerja] = useState("");
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showDropdownUnitKerja, setShowDropdownUnitKerja] = useState(false);
+  const [searchTermUnitKerja, setSearchTermUnitKerja] = useState("");
+  const dropdownRef = useRef(null);
+  const dropdownRefUnitKerja = useRef(null);
 
-    if (selectedCabang) {
-      const filtered = allUnitKerja.filter(
-        (unit) =>
-          unit.cabang === selectedCabang &&
-          unit.unitKerja
-            .toLowerCase()
-            .includes(searchTermUnitKerja.toLowerCase()),
-      );
-      setFilteredUnitKerjaByCabang(filtered);
-    } else {
-      const filteredData = allUnitKerja.filter((item) =>
-        item.unitKerja
-          .toLowerCase()
-          .includes(searchTermUnitKerja.toLowerCase()),
-      );
-      setFilteredUnitKerjaByCabang(filteredData);
-    }
-  }, [selectedCabang, searchTermUnitKerja, allUnitKerja]);
-
-  useEffect(() => {
-    const currentDate = new Date().toISOString().split("T")[0];
-    setToday(currentDate);
-
-    updateUnitKerja();
-    setIsClient(true);
-    fetchData();
-    fetchJabatan();
-    fetchGolonganJabatan();
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      const response = await GlobalApi.getCabang();
-      setCabang(response.data);
-    } catch (error) {
-      console.error("Error fetching recipes:", error);
-    }
-  };
-
-  const fetchJabatan = async () => {
-    try {
-      const response = await GlobalApi.getJabatan();
-      setJabatan(response.data);
-    } catch (error) {
-      console.error("Error fetching recipes:", error);
-    }
-  };
-
-  const fetchGolonganJabatan = async () => {
-    try {
-      const response = await GlobalApi.getGolonganJabatan();
-      setGolonganJabatan(response.data);
-    } catch (error) {
-      console.error("Error fetching recipes:", error);
-    }
-  };
-
-  useEffect(() => {
-    const fetchUnitKerja = async () => {
-      try {
-        const response = await GlobalApi.getUnitKerja();
-        setAllUnitKerja(response.data);
-      } catch (error) {
-        console.error("Gagal memuat data Unit Kerja", error);
-      }
-    };
-    fetchUnitKerja();
-  }, []);
-
-  const filteredCabang = cabang.filter((item) =>
-    item.kecamatan.toLowerCase().includes(searchTerm.toLowerCase()),
-  );
-
-  const handleGetLocation = () => {
-    setLoading(true);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          setLatitude(position.coords.latitude);
-          setLongitude(position.coords.longitude);
-          reverseGeocode(position.coords.latitude, position.coords.longitude);
-          setLoading(false);
-          // setNotification({
-          //   type: 'success',
-          //   message: `Lokasi berhasil didapatkan: (${position.coords.latitude}, ${position.coords.longitude})`
-          // });
-        },
-        () => {
-          setNotification({
-            type: "error",
-            message:
-              "Gagal mendapatkan lokasi. Pastikan izin lokasi aktif lalu coba lagi.",
-          });
-          setLoading(false);
-        },
-        { enableHighAccuracy: true, timeout: 15000 },
-      );
-    } else {
-      setNotification({
-        type: "error",
-        message: `Geolocation tidak tersedia di perangkat Anda`,
-      });
-      setLoading(false);
-    }
-  };
-
-  const handleNpaChange = async (e) => {
-    const npaValue = e.target.value;
-
-    setNpaMessage("");
-
-    if (npaValue.length === 11) {
-      try {
-        const response = await GlobalApi.cekNpaPublik(npaValue);
-
-        if (response?.terdaftar) {
-          setNpaMessage(
-            <span style={{ color: "green" }}>
-              Data Sudah Terdaftar Silakan{" "}
-              <a
-                href="/sign-in"
-                style={{ textDecoration: "underline", color: "blue" }}
-              >
-                Login
-              </a>
-            </span>,
-          );
-        }
-      } catch (error) {
-        if (error.response?.status === 404) {
-          setNpaMessage(
-            <span style={{ color: "green" }}>
-              Silakan Lanjutkan Pendaftaran Sanduka.
-            </span>,
-          );
-        } else {
-          console.error("Error saat mengecek NPA:", error.message);
-          setNpaMessage(
-            <span style={{ color: "green" }}>
-              Silakan Lanjutkan Pendaftaran Sanduka.
-            </span>,
-          );
-        }
-      }
-    }
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setShowDropdown(false);
-      }
-
-      if (
-        dropdownRefUnitKerja.current &&
-        !dropdownRefUnitKerja.current.contains(e.target)
-      ) {
-        setShowDropdownUnitKerja(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
-
-  const handleFileChange = async (event) => {
-    const file = event.target.files[0];
-
-    if (!file) {
-      setSelectedFile(null);
-      setPreview(null);
-      setBase64String("");
-      return;
-    }
-
-    setSelectedFile(file);
-    setPreview(URL.createObjectURL(file));
-
-    const compressedBase64 = await compressImage(file);
-    setBase64String(compressedBase64);
-  };
-
-  const compressImage = (file) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const image = new window.Image();
-        image.onload = () => {
-          const canvas = document.createElement("canvas");
-          const ctx = canvas.getContext("2d");
-
-          const maxWidth = 1024;
-          const maxHeight = 1024;
-          let width = image.width;
-          let height = image.height;
-
-          if (width > height) {
-            if (width > maxWidth) {
-              height = Math.round((height * maxWidth) / width);
-              width = maxWidth;
-            }
-          } else {
-            if (height > maxHeight) {
-              width = Math.round((width * maxHeight) / height);
-              height = maxHeight;
-            }
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-
-          ctx.drawImage(image, 0, 0, width, height);
-
-          const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.8);
-
-          resolve(compressedDataUrl);
-        };
-        image.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  };
-
-  const handleChange = (index, event) => {
-    const newNamesAnak = [...namaAnak];
-    newNamesAnak[index] = event.target.value;
-    setNamaAnak(newNamesAnak);
-    setValue("namaAnak", newNamesAnak);
-  };
-
-  const handleAddInput = () => {
-    const newNamesAnak = [...namaAnak, ""];
-    setNamaAnak(newNamesAnak);
-    setValue("namaAnak", newNamesAnak);
-  };
-
-  const handleRemoveInput = (index) => {
-    const newNamesAnak = namaAnak.filter((_, i) => i !== index);
-    setNamaAnak(newNamesAnak);
-    setValue("namaAnak", newNamesAnak);
-  };
+  // Lainnya
+  const [namaAnak, setNamaAnak] = useState([]);
+  const [today, setToday] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
 
   const {
     register,
@@ -441,18 +293,170 @@ const Page = () => {
     control,
     formState: { errors },
     setValue,
+    getValues,
+    trigger,
   } = useForm({
     mode: "onTouched",
     reValidateMode: "onChange",
     defaultValues: {
       email: "",
       password: "P4ssword@1",
+      npaPgri: "332",
+      namaAnak: [],
     },
   });
 
   const nomorHpInput = watch("nomorHp");
   const isWhatsappAktif = isNomorWhatsappValid(nomorHpInput);
+  const hasLocation =
+    Number(latitude) !== 0 &&
+    Number(longitude) !== 0 &&
+    !Number.isNaN(Number(latitude)) &&
+    !Number.isNaN(Number(longitude));
 
+  // Pulihkan lokasi yang tersimpan di perangkat agar tidak hilang saat halaman dibuka lagi.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(LOKASI_DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw);
+      const lat = Number(draft?.latitude);
+      const lng = Number(draft?.longitude);
+      if (
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat !== 0 &&
+        lng !== 0
+      ) {
+        setLatitude(lat);
+        setLongitude(lng);
+        setLokasiLabel(String(draft?.lokasiLabel || ""));
+        setLokasiTersimpan(true);
+      }
+    } catch (err) {
+      console.warn("Gagal memulihkan lokasi tersimpan:", err);
+    }
+  }, []);
+
+  // Simpan lokasi ke localStorage setiap kali berubah.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat === 0 ||
+      lng === 0
+    ) {
+      return;
+    }
+    try {
+      window.localStorage.setItem(
+        LOKASI_DRAFT_KEY,
+        JSON.stringify({
+          latitude: lat,
+          longitude: lng,
+          lokasiLabel: lokasiLabel || "",
+        }),
+      );
+      setLokasiTersimpan(true);
+    } catch (err) {
+      console.warn("Gagal menyimpan draf lokasi:", err);
+    }
+  }, [latitude, longitude, lokasiLabel]);
+
+  useEffect(() => {
+    const currentDate = new Date().toISOString().split("T")[0];
+    setToday(currentDate);
+    fetchData();
+    fetchJabatan();
+    fetchGolonganJabatan();
+    fetchUnitKerja();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      const response = await GlobalApi.getCabang();
+      setCabang(response.data || []);
+    } catch (error) {
+      console.error("Error fetching cabang:", error);
+    }
+  };
+
+  const fetchJabatan = async () => {
+    try {
+      const response = await GlobalApi.getJabatan();
+      setJabatan(response.data || []);
+    } catch (error) {
+      console.error("Error fetching jabatan:", error);
+    }
+  };
+
+  const fetchGolonganJabatan = async () => {
+    try {
+      const response = await GlobalApi.getGolonganJabatan();
+      setGolonganJabatan(response.data || []);
+    } catch (error) {
+      console.error("Error fetching golongan jabatan:", error);
+    }
+  };
+
+  const fetchUnitKerja = async () => {
+    try {
+      const response = await GlobalApi.getUnitKerja();
+      setAllUnitKerja(response.data || []);
+    } catch (error) {
+      console.error("Gagal memuat data Unit Kerja", error);
+    }
+  };
+
+  useEffect(() => {
+    if (!allUnitKerja.length) return;
+    if (selectedCabang) {
+      const filtered = allUnitKerja.filter(
+        (unit) =>
+          unit.cabang === selectedCabang &&
+          String(unit.unitKerja || "")
+            .toLowerCase()
+            .includes(searchTermUnitKerja.toLowerCase()),
+      );
+      setFilteredUnitKerjaByCabang(filtered);
+    } else {
+      setFilteredUnitKerjaByCabang(
+        allUnitKerja.filter((item) =>
+          String(item.unitKerja || "")
+            .toLowerCase()
+            .includes(searchTermUnitKerja.toLowerCase()),
+        ),
+      );
+    }
+  }, [selectedCabang, searchTermUnitKerja, allUnitKerja]);
+
+  const filteredCabang = cabang.filter((item) =>
+    String(item.kecamatan || "")
+      .toLowerCase()
+      .includes(searchTerm.toLowerCase()),
+  );
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+      if (
+        dropdownRefUnitKerja.current &&
+        !dropdownRefUnitKerja.current.contains(e.target)
+      ) {
+        setShowDropdownUnitKerja(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  // ---------- Lokasi ----------
   const reverseGeocodeNominatim = async (lat, lng) => {
     try {
       const res = await fetch(
@@ -484,6 +488,58 @@ const Page = () => {
       }
     }
     await reverseGeocodeNominatim(lat, lng);
+  };
+
+  const clearLokasi = () => {
+    setLatitude(0);
+    setLongitude(0);
+    setLokasiLabel("");
+    setLokasiSearch("");
+    setLokasiOptions([]);
+    setLokasiTersimpan(false);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(LOKASI_DRAFT_KEY);
+      } catch (err) {
+        console.warn("Gagal menghapus draf lokasi:", err);
+      }
+    }
+  };
+
+  const handleGetLocation = () => {
+    if (!navigator.geolocation) {
+      setNotification({
+        type: "error",
+        title: "Lokasi Tidak Tersedia",
+        message: "Geolocation tidak tersedia di perangkat Anda.",
+      });
+      return;
+    }
+    setLoadingLokasi(true);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const lat = position.coords.latitude;
+        const lng = position.coords.longitude;
+        setLatitude(lat);
+        setLongitude(lng);
+        setLokasiLabel(
+          `Lokasi GPS (${lat.toFixed(6)}, ${lng.toFixed(6)})`,
+        );
+        setLokasiSearch("");
+        reverseGeocode(lat, lng);
+        setLoadingLokasi(false);
+      },
+      () => {
+        setNotification({
+          type: "error",
+          title: "Gagal Mendapatkan Lokasi",
+          message:
+            "Pastikan izin lokasi di browser aktif, lalu coba lagi. Anda juga bisa memilih lokasi lewat kolom pencarian.",
+        });
+        setLoadingLokasi(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+    );
   };
 
   const cariLokasiNominatim = async (keyword) => {
@@ -549,465 +605,302 @@ const Page = () => {
     return () => clearTimeout(timer);
   }, [lokasiSearch, lokasiLabel]);
 
-  const handleNamaLengkapChange = (e) => {
-    let input = e.target.value;
-
-    const parts = input.split(/([.,])/);
-
-    parts[0] = parts[0].toUpperCase();
-
-    const formattedInput = parts.join("");
-
-    setValue("namaLengkap", formattedInput);
+  // ---------- Foto ----------
+  const compressImage = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const image = new window.Image();
+        image.onload = () => {
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          const maxWidth = 1024;
+          const maxHeight = 1024;
+          let width = image.width;
+          let height = image.height;
+          if (width > height) {
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+          } else if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height);
+            height = maxHeight;
+          }
+          canvas.width = width;
+          canvas.height = height;
+          ctx.drawImage(image, 0, 0, width, height);
+          resolve(canvas.toDataURL("image/jpeg", 0.8));
+        };
+        image.onerror = () => reject(new Error("Gagal membaca gambar"));
+        image.src = reader.result;
+      };
+      reader.onerror = () => reject(new Error("Gagal membaca file"));
+      reader.readAsDataURL(file);
+    });
   };
 
-  const validateForm = (errors, formRefs) => {
-    let isValid = true;
+  const handleFileChange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) {
+      setSelectedFile(null);
+      setPreview(null);
+      setBase64String("");
+      return;
+    }
+    const validFormats = ["image/jpeg", "image/png", "image/jpg"];
+    if (!validFormats.includes(file.type)) {
+      setFotoError(
+        "Format file tidak didukung. Harap unggah file JPG, JPEG, atau PNG.",
+      );
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setFotoError("Ukuran foto maksimal 5 MB.");
+      event.target.value = "";
+      return;
+    }
+    setFotoError("");
+    setSelectedFile(file);
+    setPreview(URL.createObjectURL(file));
+    try {
+      const compressedBase64 = await compressImage(file);
+      setBase64String(compressedBase64);
+    } catch (err) {
+      console.error(err);
+      setFotoError("Gagal memproses foto. Coba pilih foto lain.");
+    }
+  };
 
-    for (const field in errors) {
-      if (errors[field]) {
-        const formattedField = field
-          .replace(/([A-Z])/g, " $1")
-          .replace(/^./, (str) => str.toUpperCase());
+  // ---------- NPA ----------
+  const handleNpaChange = async (digits) => {
+    setNpaMessage(null);
+    setNpaTerdaftar(false);
+    npaTerdaftarRef.current = false;
 
-        setNotification({
-          type: "error",
-          message: `${formattedField} wajib diisi.`,
+    if (!digits) return;
+    if (digits.length < 11) {
+      setNpaMessage({
+        type: "info",
+        text: `NPA PGRI minimal 11 digit angka. Saat ini ${digits.length} digit.`,
+      });
+      return;
+    }
+    if (lastCheckedNpaRef.current === digits) return;
+    lastCheckedNpaRef.current = digits;
+
+    try {
+      const response = await GlobalApi.cekNpaPublik(digits);
+      if (response?.terdaftar) {
+        setNpaTerdaftar(true);
+        npaTerdaftarRef.current = true;
+        setNpaMessage({
+          type: "terdaftar",
+          text: "NPA sudah terdaftar. Silakan login memakai akun Anda.",
         });
-
-        if (formRefs[field]?.current) {
-          formRefs[field].current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "Cabang" && dropdownRef.current) {
-          dropdownRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "UnitKerja" && dropdownRefUnitKerja.current) {
-          dropdownRefUnitKerja.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "Jabatan" && jabatanRef.current) {
-          jabatanRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "TingkatSekolah" && tingkatSekolahRef.current) {
-          tingkatSekolahRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "StatusSekolah" && statusSekolahRef.current) {
-          statusSekolahRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "StatusPegawai" && statusPegawaiRef.current) {
-          statusPegawaiRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "PangkatGolongan" && pangkatGolonganRef.current) {
-          pangkatGolonganRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "PendidikanTerakhir" && pendidikanTerakhirRef.current) {
-          pendidikanTerakhirRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "SertifikatPendidik" && sertifikatPendidikRef.current) {
-          sertifikatPendidikRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        if (field === "GolonganJabatan" && golonganJabatanRef.current) {
-          golonganJabatanRef.current.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-        }
-
-        isValid = false;
-        break;
+      }
+    } catch (error) {
+      if (error.response?.status === 404) {
+        setNpaMessage({
+          type: "ok",
+          text: "NPA belum terdaftar. Silakan lanjutkan pendaftaran.",
+        });
+      } else {
+        console.error("Error saat mengecek NPA:", error.message);
       }
     }
-
-    return isValid;
-  };
-  const formatDateToTanggalBulanTahun = (dateInput) => {
-    if (!dateInput) return null;
-
-    const bulanList = [
-      "Januari",
-      "Februari",
-      "Maret",
-      "April",
-      "Mei",
-      "Juni",
-      "Juli",
-      "Agustus",
-      "September",
-      "Oktober",
-      "November",
-      "Desember",
-    ];
-
-    let dateObj;
-    if (Array.isArray(dateInput)) {
-      const [year, month, day] = dateInput;
-      dateObj = new Date(year, month - 1, day);
-    } else if (typeof dateInput === "string") {
-      dateObj = new Date(dateInput);
-    } else {
-      return null;
-    }
-
-    const day = dateObj.getDate().toString().padStart(2, "0");
-    const month = bulanList[dateObj.getMonth()];
-    const year = dateObj.getFullYear();
-
-    return `${day} ${month} ${year}`;
   };
 
-  const onInvalidSubmit = (formErrors) => {
-    setIsSubmitClicked(true);
-    validateForm(formErrors, {
-      jenisKelamin: jenisKelaminRef,
-      agama: agamaRef,
-      golonganDarah: golonganDarahRef,
-      cabang: dropdownRef,
-      unitKerja: dropdownRefUnitKerja,
-      jabatan: jabatanRef,
-      tingkatSekolah: tingkatSekolahRef,
-      statusSekolah: statusSekolahRef,
-      statusPegawai: statusPegawaiRef,
-      tahunDiangkat: tahunDiangkatRef,
-      pangkatGolongan: pangkatGolonganRef,
-      pendidikanTerakhir: pendidikanTerakhirRef,
-      sertifikatPendidik: sertifikatPendidikRef,
-      golonganJabatan: golonganJabatanRef,
-    });
+  // ---------- Nama Anak ----------
+  const handleChangeAnak = (index, event) => {
+    const newNamesAnak = [...namaAnak];
+    newNamesAnak[index] = event.target.value;
+    setNamaAnak(newNamesAnak);
+    setValue("namaAnak", newNamesAnak);
+  };
+  const handleAddInput = () => {
+    const newNamesAnak = [...namaAnak, ""];
+    setNamaAnak(newNamesAnak);
+    setValue("namaAnak", newNamesAnak);
+  };
+  const handleRemoveInput = (index) => {
+    const newNamesAnak = namaAnak.filter((_, i) => i !== index);
+    setNamaAnak(newNamesAnak);
+    setValue("namaAnak", newNamesAnak);
   };
 
-  const onSubmit = async (response) => {
-    if (submitLockRef.current) return;
-    submitLockRef.current = true;
-    setIsSubmitting(true);
-    setIsSubmitClicked(true);
+  // ---------- Validasi ----------
+  const collectStep2Missing = () => {
+    const v = getValues();
+    const missing = [];
+    const add = (key, label) => missing.push({ key, label });
 
-    const cleanBase64 = base64String.split(",")[1] || base64String;
+    if (!selectedFile) add("foto", "Foto (wajib menggunakan batik PGRI)");
 
-    const formattedTanggalLahir = response.tanggalLahir
-      ? new Date(response.tanggalLahir).toISOString().split("T")[0]
-      : null;
-    const formattedTahunDiangkat = response.tahunDiangkat
-      ? new Date(response.tahunDiangkat).toISOString().split("T")[0]
-      : null;
-    const formattedMulaiJadiAnggotaPgri = response.mulaiJadiAnggotaPgri
-      ? new Date(response.mulaiJadiAnggotaPgri).toISOString().split("T")[0]
-      : null;
+    const email = String(v.email || "").trim();
+    if (!email) add("email", "Email");
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      add("email", "Email (format tidak valid)");
 
-    const finalData = {
-      email: response.email || "",
-      password: response.password || "",
-      npaPgri: response.npaPgri || "",
-      nip: response.nip || "",
-      nik: response.nik || "",
-      namaLengkap: response.namaLengkap || "",
-      tempatLahir: response.tempatLahir || "",
-      nomorRekening: response.nomorRekening || "",
-      tanggalLahir: formattedTanggalLahir,
-      namaAnak: response.namaAnak || [],
-      latitude: response.latitude || 0,
-      longitude: response.longitude || 0,
-      foto: cleanBase64,
-      agama: response.agama || "",
-      alamat: response.alamat || "",
-      cabang: response.cabang || "",
-      golonganDarah: response.golonganDarah || "",
-      golonganJabatan: response.golonganJabatan || "",
-      isVerified: response.isVerified || false,
-      jabatan: response.jabatan || "",
-      jenisKelamin: response.jenisKelamin || "",
-      kodePos: response.kodePos || "",
-      pangkatGolongan: response.pangkatGolongan || "",
-      pendidikanTerakhir: response.pendidikanTerakhir || "",
-      pesertaKtaDigital: response.pesertaKtaDigital || "",
-      pesertaSanduka: response.pesertaSanduka || "",
-      statusPegawai: response.statusPegawai || "",
-      statusSekolah: response.statusSekolah || "",
-      tingkatSekolah: response.tingkatSekolah || "",
-      unitKerja: response.unitKerja || "",
-      nomorHp: response.nomorHp || "",
-      namaSuamiIstri: response.namaSuamiIstri || "",
-      sertifikatPendidik: response.sertifikatPendidik || "",
-      mengajar: response.mengajar || "",
-      tahunDiangkat: formattedTahunDiangkat,
-      mulaiJadiAnggotaPgri: formattedMulaiJadiAnggotaPgri,
-    };
-    try {
-      await GlobalApi.registerUser(finalData);
-    } catch (registerError) {
-      const rawData = registerError?.response?.data;
-      const backendMessage =
-        (typeof rawData === "string" ? rawData : rawData?.message || "") || "";
-      const cleanMessage = backendMessage
-        .replace(/^Terjadi kesalahan saat registrasi:\s*/i, "")
-        .trim();
-      setNotification({
-        type: "error",
-        message:
-          cleanMessage ||
-          `Pendaftaran gagal. Periksa kembali data Anda lalu coba lagi.`,
-      });
-      submitLockRef.current = false;
-      setIsSubmitting(false);
-      return;
-    }
+    const password = String(v.password || "");
+    if (!password) add("password", "Password Login");
+    else if (password.length < 6)
+      add("password", "Password Login (minimal 6 karakter)");
 
-    // Riwayat baru dicatat SETELAH pendaftaran sukses dan masih berstatus menunggu verifikasi.
-    try {
-      await handleCreateHistory({
-        npa: finalData.npaPgri,
-        nama: finalData.namaLengkap,
-        cabang: finalData.cabang,
-      });
-    } catch (historyError) {
-      console.warn("Gagal menyimpan riwayat pendaftaran:", historyError);
-    }
+    const npa = String(v.npaPgri || "").trim();
+    if (!npa) add("npaPgri", "NPA PGRI");
+    else if (!/^\d+$/.test(npa))
+      add("npaPgri", "NPA PGRI (hanya angka)");
+    else if (npa.length < 11)
+      add("npaPgri", "NPA PGRI (minimal 11 digit angka)");
+    else if (npaTerdaftarRef.current)
+      add("npaPgri", "NPA PGRI (sudah terdaftar)");
 
+    const nik = String(v.nik || "").trim();
+    if (!nik) add("nik", "NIK");
+    else if (!/^\d{16}$/.test(nik)) add("nik", "NIK (harus 16 digit angka)");
+
+    if (!String(v.namaLengkap || "").trim())
+      add("namaLengkap", "Nama Lengkap");
+    if (!String(v.tempatLahir || "").trim())
+      add("tempatLahir", "Tempat Lahir");
+    if (!v.tanggalLahir) add("tanggalLahir", "Tanggal Lahir");
+    if (!v.jenisKelamin) add("jenisKelamin", "Jenis Kelamin");
+    if (!v.agama) add("agama", "Agama");
+    if (!v.golonganDarah) add("golonganDarah", "Golongan Darah");
+
+    const kodePos = String(v.kodePos || "").trim();
+    if (!kodePos) add("kodePos", "Kode Pos");
+    else if (!/^\d{5}$/.test(kodePos))
+      add("kodePos", "Kode Pos (harus 5 digit angka)");
+
+    const nomorHp = String(v.nomorHp || "").trim();
+    if (!nomorHp) add("nomorHp", "Nomor Handphone");
+    else if (!isNomorWhatsappValid(nomorHp))
+      add("nomorHp", "Nomor Handphone (format tidak valid)");
+
+    if (!String(v.alamat || "").trim()) add("alamat", "Alamat");
+
+    if (!hasLocation)
+      add("lokasi", "Lokasi (klik Get Location atau pilih lokasi di peta)");
+
+    return missing;
+  };
+
+  const showMissing = (items, intro = "Lengkapi isian berikut sebelum melanjutkan:") => {
+    const unique = items.filter(
+      (item, index, arr) =>
+        arr.findIndex((x) => x.key === item.key) === index,
+    );
     setNotification({
-      type: "success",
-      message: (
-        <>
-          <strong>Pendaftaran Anda Berhasil Dikirim</strong> <br />
-          <span style={{ fontSize: "1.5rem" }}>
-            Akun Anda menunggu verifikasi admin
-          </span>
-          <br />
-          <span style={{ fontSize: "0.95rem" }}>
-            Setelah diverifikasi, notifikasi akan dikirim ke email Anda:{" "}
-            {finalData.email}
-          </span>
-        </>
-      ),
+      type: "error",
+      title: "Data Belum Lengkap",
+      message: intro,
+      details: unique.map((item) => item.label),
     });
-
-    setTimeout(() => {
-      router.push("/tunggu-admin");
-    }, 2500);
+    const first = unique[0];
+    if (first) {
+      const elementId =
+        STEP2_FIELD_IDS[first.key] || first.key || STEP3_LABELS[first.key];
+      setTimeout(() => {
+        const el = document.getElementById(elementId);
+        if (el) {
+          el.scrollIntoView({ behavior: "smooth", block: "center" });
+          if (typeof el.focus === "function") {
+            try {
+              el.focus({ preventScroll: true });
+            } catch (e) {}
+          }
+        }
+      }, 150);
+    }
   };
 
-  const togglePassword = () => {
-    setShowPassword(!showPassword);
+  const goToStep = async (target) => {
+    if (target === 1) {
+      router.push("/create-account/syarat-ketentuan");
+      return;
+    }
+    if (target === step) return;
+    if (target === 2) {
+      setStep(2);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (target === 3) {
+      await trigger([
+        "email",
+        "password",
+        "npaPgri",
+        "nik",
+        "namaLengkap",
+        "tempatLahir",
+        "tanggalLahir",
+        "jenisKelamin",
+        "agama",
+        "golonganDarah",
+        "kodePos",
+        "nomorHp",
+        "alamat",
+      ]);
+      const missing = collectStep2Missing();
+      if (missing.length) {
+        showMissing(missing);
+        return;
+      }
+      setNotification(null);
+      setStep(3);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
-  const handleBackClick = () => {
-    router.push("/anggota/data-anggota");
+  const handleNextFromStep2 = async () => {
+    await trigger([
+      "email",
+      "password",
+      "npaPgri",
+      "nik",
+      "namaLengkap",
+      "tempatLahir",
+      "tanggalLahir",
+      "jenisKelamin",
+      "agama",
+      "golonganDarah",
+      "kodePos",
+      "nomorHp",
+      "alamat",
+    ]);
+    const missing = collectStep2Missing();
+    if (missing.length) {
+      showMissing(missing);
+      return;
+    }
+    setNotification(null);
+    setStep(3);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  useEffect(() => {
-    if (!router.isReady) return;
-    const queryStep = parseInt(router.query?.step) || 2;
-    setStep(queryStep);
-  }, [router.isReady, router.query]);
-
-  const nextStep = () => {
-    if (!selectedFile) {
-      setNotification({
-        type: "error",
-        message: `Harap unggah foto sebelum melanjutkan`,
-      });
+  const onInvalidStep3 = (formErrors) => {
+    const step3Items = Object.keys(formErrors)
+      .filter((key) => STEP3_LABELS[key])
+      .map((key) => ({ key, label: STEP3_LABELS[key] }));
+    const step2Items = collectStep2Missing();
+    if (step2Items.length) {
+      setStep(2);
+      showMissing(step2Items);
       return;
     }
-
-    const validFormats = ["image/jpeg", "image/png", "image/jpg"];
-    if (!validFormats.includes(selectedFile.type)) {
-      setNotification({
-        type: "error",
-        message: `Format file tidak didukung. Harap unggah file jpg, jpeg, atau png.`,
-      });
-      return;
-    }
-
-    const email = watch("email");
-    if (!email) {
-      setNotification({
-        type: "error",
-        message: `Email harus diisi.`,
-      });
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
-      setNotification({
-        type: "error",
-        message: `Format email tidak valid. Harap gunakan alamat email yang benar.`,
-      });
-      return;
-    }
-
-    const password = watch("password");
-    if (!password) {
-      setNotification({
-        type: "error",
-        message: `Password harus diisi.`,
-      });
-      return;
-    }
-
-    const npaPgri = watch("npaPgri");
-    if (!npaPgri) {
-      setNotification({
-        type: "error",
-        message: `NPA PGRI harus diisi.`,
-      });
-      return;
-    }
-
-    const nik = watch("nik");
-    if (!nik) {
-      setNotification({
-        type: "error",
-        message: `NIK harus diisi.`,
-      });
-      return;
-    }
-
-    const namaLengkap = watch("namaLengkap");
-    if (!namaLengkap) {
-      setNotification({
-        type: "error",
-        message: `Nama Lengkap harus diisi.`,
-      });
-      return;
-    }
-    const tempatLahir = watch("tempatLahir");
-    if (!tempatLahir) {
-      setNotification({
-        type: "error",
-        message: `Tempat Lahir harus diisi.`,
-      });
-      return;
-    }
-
-    const tanggalLahir = watch("tanggalLahir");
-    if (!tanggalLahir) {
-      setNotification({
-        type: "error",
-        message: `Tanggal Lahir harus diisi`,
-      });
-      return;
-    }
-
-    if (!latitude || !longitude) {
-      setNotification({
-        type: "error",
-        message: `Harap Get Location terlebih dahulu.`,
-      });
-      return;
-    }
-
-    if (errors.jenisKelamin) {
-      jenisKelaminRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-      setNotification({
-        type: "error",
-        message: `Jenis Kelamin harus diisi`,
-      });
-      return;
-    }
-
-    if (errors.agama) {
-      agamaRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-      setNotification({
-        type: "error",
-        message: `Agama harus diisi.`,
-      });
-      return;
-    }
-
-    if (errors.golonganDarah) {
-      golonganDarahRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-      setNotification({
-        type: "error",
-        message: `Golongan darah harus diisi.`,
-      });
-      return;
-    }
-
-    const kodePos = watch("kodePos");
-    if (!kodePos) {
-      setNotification({
-        type: "error",
-        message: `Kode Pos harus diisi.`,
-      });
-      return;
-    }
-
-    const nomorHp = watch("nomorHp");
-    if (!nomorHp) {
-      setNotification({
-        type: "error",
-        message: `Nomor HP harus diisi.`,
-      });
-      return;
-    }
-
-    const nextStepValue = step + 1;
-    router.push(`/create-account?step=${nextStepValue}`);
-    setStep(nextStepValue);
+    showMissing(step3Items, "Lengkapi data pekerjaan berikut sebelum mengirim:");
   };
 
-  const prevStep = () => {
-    setStep(step - 1);
-  };
-
-  const handleNavigation = (stepNumber) => {
-    setStep(stepNumber);
-  };
-
-  const handleCreateHistory = async (data = {}) => {
+  const createHistory = async (data) => {
     const now = new Date();
     const wibParts = (options) =>
       new Intl.DateTimeFormat("id-ID", {
         timeZone: "Asia/Jakarta",
         ...options,
       }).format(now);
-
     const hari = wibParts({ weekday: "long" });
     const tanggal = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Jakarta",
@@ -1024,662 +917,892 @@ const Page = () => {
     }).format(now);
     const bulan = wibParts({ month: "long" });
     const tahun = parseInt(wibParts({ year: "numeric" }), 10);
-
-    const npaPgri = data.npa ?? watch("npaPgri");
-    const namaLengkap = data.nama ?? watch("namaLengkap");
-    const cabangPendaftaran = data.cabang ?? selectedCabang;
-
     const historyData = {
-      hari: hari,
-      tanggal: tanggal,
-      jam: jam,
-      npa: npaPgri,
-      nama: namaLengkap,
-      cabang: cabangPendaftaran,
+      hari,
+      tanggal,
+      jam,
+      npa: data.npa,
+      nama: data.nama,
+      cabang: data.cabang,
       uraian: "Menunggu Verifikasi",
       masuk: "",
       keluar: "",
-      bulan: bulan,
-      tahun: tahun,
+      bulan,
+      tahun,
       cabang_ke_2: "",
       user: "",
       keterangan: "Pendaftaran anggota baru, menunggu verifikasi admin.",
     };
-
     await GlobalApi.createHistoryData(historyData);
   };
 
+  const submitRegistration = async (values) => {
+    if (submitLockRef.current) return;
+    const missingStep2 = collectStep2Missing();
+    if (missingStep2.length) {
+      setStep(2);
+      showMissing(missingStep2);
+      return;
+    }
+
+    submitLockRef.current = true;
+    setIsSubmitting(true);
+    setNotification(null);
+
+    const all = { ...getValues(), ...values };
+    const cleanBase64 = base64String.split(",")[1] || base64String;
+
+    const finalData = {
+      email: String(all.email || "").trim(),
+      password: all.password || "",
+      npaPgri: String(all.npaPgri || "").trim(),
+      nip: all.nip || "",
+      nik: String(all.nik || "").trim(),
+      namaLengkap: all.namaLengkap || "",
+      tempatLahir: all.tempatLahir || "",
+      nomorRekening: all.nomorRekening || "",
+      tanggalLahir: toDateOnly(all.tanggalLahir),
+      namaAnak: namaAnak.filter((item) => String(item || "").trim() !== ""),
+      latitude: Number(latitude),
+      longitude: Number(longitude),
+      lokasi:
+        lokasiLabel ||
+        `Koordinat: ${Number(latitude).toFixed(6)}, ${Number(longitude).toFixed(6)}`,
+      foto: cleanBase64,
+      agama: all.agama || "",
+      alamat: all.alamat || "",
+      cabang: all.cabang || "",
+      golonganDarah: all.golonganDarah || "",
+      golonganJabatan: all.golonganJabatan || "",
+      isVerified: false,
+      jabatan: all.jabatan || "",
+      jenisKelamin: all.jenisKelamin || "",
+      kodePos: String(all.kodePos || ""),
+      pangkatGolongan: all.pangkatGolongan || "",
+      pendidikanTerakhir: all.pendidikanTerakhir || "",
+      pesertaKtaDigital: all.pesertaKtaDigital || "",
+      pesertaSanduka: all.pesertaSanduka || "",
+      statusPegawai: all.statusPegawai || "",
+      statusSekolah: all.statusSekolah || "",
+      tingkatSekolah: all.tingkatSekolah || "",
+      unitKerja: all.unitKerja || "",
+      nomorHp: String(all.nomorHp || ""),
+      namaSuamiIstri: all.namaSuamiIstri || "",
+      sertifikatPendidik: all.sertifikatPendidik || "",
+      mengajar: all.mengajar || "",
+      tahunDiangkat: toDateOnly(all.tahunDiangkat),
+      mulaiJadiAnggotaPgri: today,
+    };
+
+    try {
+      await GlobalApi.registerUser(finalData);
+    } catch (registerError) {
+      const rawData = registerError?.response?.data;
+      const backendMessage =
+        (typeof rawData === "string" ? rawData : rawData?.message || "") || "";
+      const cleanMessage = backendMessage
+        .replace(/^Terjadi kesalahan saat registrasi:\s*/i, "")
+        .trim();
+      setNotification({
+        type: "error",
+        title: "Pendaftaran Gagal",
+        message:
+          cleanMessage ||
+          "Pendaftaran gagal. Periksa kembali data Anda lalu coba lagi.",
+      });
+      submitLockRef.current = false;
+      setIsSubmitting(false);
+      return;
+    }
+
+    try {
+      await createHistory({
+        npa: finalData.npaPgri,
+        nama: finalData.namaLengkap,
+        cabang: finalData.cabang,
+      });
+    } catch (historyError) {
+      console.warn("Gagal menyimpan riwayat pendaftaran:", historyError);
+    }
+
+    try {
+      localStorage.setItem("sanduka_pending_npa", finalData.npaPgri);
+      localStorage.setItem("sanduka_pending_nama", finalData.namaLengkap);
+      localStorage.setItem("sanduka_pending_email", finalData.email);
+      localStorage.removeItem(LOKASI_DRAFT_KEY);
+    } catch (e) {}
+
+    setNotification({
+      type: "success",
+      title: "Pendaftaran Berhasil Dikirim",
+      message: (
+        <>
+          <p className="font-semibold text-amber-700">
+            Status: Menunggu Verifikasi Admin
+          </p>
+          <p className="mt-1">
+            Akun Anda akan aktif setelah admin memverifikasi pendaftaran.
+            Notifikasi dikirim ke email{" "}
+            <span className="font-semibold break-all">{finalData.email}</span>.
+          </p>
+        </>
+      ),
+    });
+
+    setTimeout(() => {
+      router.push(
+        `/tunggu-admin?npa=${encodeURIComponent(finalData.npaPgri)}`,
+      );
+    }, 2200);
+  };
+
+  const npaField = register("npaPgri", {
+    validate: (value) => {
+      const v = String(value || "").trim();
+      if (!v) return "NPA PGRI wajib diisi";
+      if (!/^\d+$/.test(v)) return "NPA PGRI hanya boleh berisi angka";
+      if (v.length < 11) return "NPA PGRI minimal 11 digit angka";
+      if (npaTerdaftarRef.current) return "NPA PGRI sudah terdaftar";
+      return true;
+    },
+  });
+
+  const namaField = register("namaLengkap", {
+    required: "Nama Lengkap wajib diisi",
+    validate: (value) =>
+      String(value || "").trim() ? true : "Nama Lengkap wajib diisi",
+  });
+
+  const nikField = register("nik", {
+    required: "NIK wajib diisi",
+    pattern: {
+      value: /^\d{16}$/,
+      message: "NIK harus 16 digit angka",
+    },
+  });
+
+  const hpField = register("nomorHp", {
+    required: "Nomor Handphone wajib diisi",
+    validate: (value) =>
+      isNomorWhatsappValid(value) ||
+      "Nomor Handphone tidak valid (contoh: 08123456789)",
+  });
+
+  const kodePosField = register("kodePos", {
+    required: "Kode Pos wajib diisi",
+    pattern: {
+      value: /^\d{5}$/,
+      message: "Kode Pos harus 5 digit angka",
+    },
+  });
+
   return (
-    <div className="w-full mx-auto py-6 bg-slate-200">
-      <div className="w-full mx-auto overflow-x-auto">
-        <div className="flex flex-row items-center justify-start space-x-2 sm:space-x-4 mb-2 whitespace-nowrap">
-          <div
-            className={`py-2 px-4 rounded-full transition duration-300 text-sm flex-shrink-0 ${
-              step === 1
-                ? "bg-gradient-to-r from-teal-500 to-green-500 text-white shadow-lg transform scale-105"
-                : "bg-gray-200 text-gray-600 hover:bg-gray-300 cursor-pointer"
-            }`}
-            // onClick={() => handleNavigation(1)}
-          >
-            1. SYARAT & KETENTUAN
+    <div className="min-h-screen bg-gradient-to-br from-slate-100 via-teal-50 to-emerald-50 px-3 py-6 sm:px-6 sm:py-10">
+      {notification && (
+        <NotificationPopup
+          type={notification.type}
+          title={notification.title}
+          message={notification.message}
+          details={notification.details}
+          onClose={() => setNotification(null)}
+        />
+      )}
+
+      <div className="mx-auto w-full max-w-5xl">
+        {/* Header */}
+        <div className="mb-5 flex flex-col items-center gap-3 text-center">
+          <div className="flex items-center gap-3">
+            <img
+              src="/sanduka.png"
+              alt="Sanduka PGRI"
+              className="h-14 w-auto object-contain sm:h-16"
+            />
           </div>
-
-          <hr className="border-t-2 border-gray-600 w-6 mx-2 sm:w-24 md:w-32 flex-shrink-0" />
-
-          <div
-            className={`py-2 px-4 rounded-full transition duration-300 text-sm flex-shrink-0 ${
-              step === 2
-                ? "bg-gradient-to-r from-teal-500 to-green-500 text-white shadow-lg transform scale-105"
-                : "bg-gray-200 text-gray-600 hover:bg-gray-300 cursor-pointer"
-            }`}
-            onClick={() => handleNavigation(2)}
-          >
-            2. DATA PRIBADI
-          </div>
-
-          <hr className="border-t-2 border-gray-600 w-6 mx-2 sm:w-24 md:w-32 flex-shrink-0" />
-
-          <div
-            className={`py-2 px-4 rounded-full transition duration-300 text-sm flex-shrink-0 ${
-              step === 3
-                ? "bg-gradient-to-r from-teal-500 to-green-500 text-white shadow-lg transform scale-105"
-                : "bg-gray-200 text-gray-600 hover:bg-gray-300 cursor-pointer"
-            }`}
-            onClick={() => handleNavigation(3)}
-          >
-            3. DATA PEKERJAAN
-          </div>
-
-          <hr className="border-t-2 border-gray-600 w-6 mx-2 sm:w-24 md:w-32 flex-shrink-0" />
-
-          <div
-            className={`py-2 px-4 rounded-full transition duration-300 text-sm flex-shrink-0 ${
-              step === 4
-                ? "bg-gradient-to-r from-teal-500 to-green-500 text-white shadow-lg transform scale-105"
-                : "bg-gray-200 text-gray-600 hover:bg-gray-300 cursor-pointer"
-            }`}
-            // onClick={() => handleNavigation(4)}
-          >
-            4. MENUNGGU VERIFIKASI ADMIN
-          </div>
-
-          <hr className="border-t-2 border-gray-600 w-6 mx-2 sm:w-24 md:w-32 flex-shrink-0" />
-
-          <div
-            className={`py-2 px-4 rounded-full transition duration-300 text-sm flex-shrink-0 ${
-              step === 5
-                ? "bg-gradient-to-r from-teal-500 to-green-500 text-white shadow-lg transform scale-105"
-                : "bg-gray-200 text-gray-600 hover:bg-gray-300 cursor-pointer"
-            }`}
-            // onClick={() => handleNavigation(5)}
-          >
-            5. SELESAI
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              Pendaftaran Anggota Baru
+            </h1>
+            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+              Lengkapi data diri dan data pekerjaan. Kolom bertanda{" "}
+              <span className="font-semibold text-rose-500">*</span> wajib
+              diisi.
+            </p>
           </div>
         </div>
-      </div>
-      <div className="container mx-auto max-w-screen-lg sm:max-w-full md:max-w-screen-lg px-4">
-        {notification && (
-          <NotificationPopup
-            type={notification.type}
-            message={notification.message}
-            onClose={() => setNotification(null)}
-          />
-        )}
 
-        {step === 2 && (
-          <div>
-            <form
-              onSubmit={handleSubmit(nextStep)}
-              className="bg-white p-4 sm:p-8 rounded-lg shadow-lg"
-            >
-              <div className="w-full flex flex-col items-center">
-                <img
-                  width={150}
-                  height={150}
-                  className="border border-gray-300"
-                  src={preview || "https://via.placeholder.com/100"}
-                  alt="Photo Preview"
-                />
-
-                <input
-                  type="file"
-                  id="foto"
-                  accept=".jpg,.jpeg,.png"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-                <input
-                  type="file"
-                  id="fotoKamera"
-                  accept="image/*"
-                  capture="user"
-                  onChange={handleFileChange}
-                  className="hidden"
-                />
-                <div className="flex flex-wrap justify-center gap-2 mt-2">
-                  <label
-                    htmlFor="foto"
-                    className="px-4 py-2 cursor-pointer border border-teal-500 rounded-md bg-white text-center"
+        {/* Stepper */}
+        <div className="mb-5 rounded-2xl border border-white/70 bg-white/80 p-3 shadow-sm backdrop-blur sm:p-4">
+          <div className="hidden items-center sm:flex">
+            {STEPS.map((s, idx) => {
+              const isActive = s.id === step;
+              const isDone = step > s.id;
+              const clickable = s.id === 1 || s.id === 2 || s.id === 3;
+              return (
+                <div key={s.id} className="flex flex-1 items-center">
+                  <button
+                    type="button"
+                    onClick={() => clickable && goToStep(s.id)}
+                    disabled={!clickable}
+                    className={`group flex min-w-0 flex-col items-center gap-1.5 ${
+                      clickable ? "cursor-pointer" : "cursor-default"
+                    }`}
                   >
-                    Pilih File
-                  </label>
-                  <label
-                    htmlFor="fotoKamera"
-                    className="px-4 py-2 cursor-pointer border border-teal-500 rounded-md bg-teal-500 text-white text-center"
-                  >
-                    Ambil Foto Kamera
-                  </label>
-                </div>
-
-                <p className="text-red-600 font-bold text-center mt-2">
-                  *Wajib Menggunakan Batik PGRI
-                </p>
-
-                {error && (
-                  <p className="text-red-600 text-center mt-2">{error}</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-4">
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    {/* <span className="text-red-500 text-xl">* </span> */}
-                    Email
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      *Harap Diingat
-                    </span>
-                  </Label>
-                  <Input
-                    type="email"
-                    id="email"
-                    placeholder="Email"
-                    autoComplete="off"
-                    {...register("email", {
-                      required: "Email wajib diisi",
-                      pattern: {
-                        value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                        message: "Format email tidak valid",
-                      },
-                    })}
-                    className="border-teal-500"
-                  />
-                  {errors.email && (
-                    <span className="text-red-500 text-sm">
-                      {errors.email.message || "Email is required"}
-                    </span>
-                  )}
-                </div>
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    Password Login
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      *Harap Diingat
-                    </span>
-                  </Label>
-                  <div className="relative">
-                    <Input
-                      type={showPassword ? "text" : "password"}
-                      id="password"
-                      placeholder="contoh:Kat45and!"
-                      autoComplete="new-password"
-                      {...register("password", { required: true })}
-                      className="border-teal-500 pr-10"
-                    />
-                    <button
-                      type="button"
-                      onClick={togglePassword}
-                      className="absolute right-2 top-1/2 transform -translate-y-1/2"
+                    <div
+                      className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold transition ${
+                        isDone
+                          ? "bg-emerald-500 text-white"
+                          : isActive
+                            ? "bg-teal-600 text-white ring-4 ring-teal-100"
+                            : "bg-slate-100 text-slate-500"
+                      }`}
                     >
-                      {showPassword ? (
-                        <AiOutlineEyeInvisible className="w-5 h-5 text-gray-500" />
-                      ) : (
-                        <AiOutlineEye className="w-5 h-5 text-gray-500" />
-                      )}
-                    </button>
+                      {isDone ? <FaCheck className="h-3 w-3" /> : s.id}
+                    </div>
+                    <span
+                      className={`max-w-[120px] text-center text-[11px] font-semibold leading-tight ${
+                        isDone
+                          ? "text-emerald-600"
+                          : isActive
+                            ? "text-teal-700"
+                            : "text-slate-500"
+                      }`}
+                    >
+                      {s.title}
+                    </span>
+                  </button>
+                  {idx < STEPS.length - 1 && (
+                    <div
+                      className={`mx-1 -mt-4 h-0.5 flex-1 rounded sm:mx-2 ${
+                        step > s.id ? "bg-emerald-400" : "bg-slate-200"
+                      }`}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="sm:hidden">
+            <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+              <span>
+                Langkah {step} dari {STEPS.length}
+              </span>
+              <span className="text-teal-700">
+                {STEPS.find((s) => s.id === step)?.title}
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-teal-500 transition-all"
+                style={{ width: `${(step / STEPS.length) * 100}%` }}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* STEP 2 - DATA PRIBADI */}
+        {step === 2 && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleNextFromStep2();
+            }}
+            className="overflow-hidden rounded-3xl border border-white/70 bg-white shadow-xl shadow-teal-900/5"
+          >
+            <div className="border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+                  <FaClipboardCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 sm:text-lg">
+                    Data Pribadi
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                    Pastikan data sesuai KTP dan foto memakai batik PGRI.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-6 px-4 py-5 sm:px-6 sm:py-6">
+              {/* Foto */}
+              <div id="fotoSection" className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:p-5">
+                <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+                  <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-2 border-dashed border-teal-300 bg-white shadow-sm">
+                    {preview ? (
+                      <img
+                        src={preview}
+                        alt="Preview foto"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center text-teal-500">
+                        <FaCamera className="h-7 w-7" />
+                        <span className="mt-1 text-[10px] font-semibold">
+                          Foto 3x4
+                        </span>
+                      </div>
+                    )}
                   </div>
-                  {errors.password && (
-                    <span className="text-red-500 text-sm">
-                      Password is required
-                    </span>
-                  )}
+                  <div className="flex-1 text-center sm:text-left">
+                    <p className="text-sm font-semibold text-slate-800">
+                      Foto Profil <span className="text-rose-500">*</span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Format JPG/JPEG/PNG, maksimal 5 MB.{" "}
+                      <span className="font-semibold text-rose-600">
+                        Wajib menggunakan batik PGRI.
+                      </span>
+                    </p>
+                    <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+                      <label
+                        htmlFor="foto"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-teal-500 bg-white px-4 py-2 text-xs font-semibold text-teal-700 transition hover:bg-teal-50"
+                      >
+                        <FaUpload className="h-3 w-3" /> Pilih File
+                      </label>
+                      <label
+                        htmlFor="fotoKamera"
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-700"
+                      >
+                        <FaCamera className="h-3 w-3" /> Ambil Foto Kamera
+                      </label>
+                    </div>
+                    <input
+                      type="file"
+                      id="foto"
+                      accept=".jpg,.jpeg,.png"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    <input
+                      type="file"
+                      id="fotoKamera"
+                      accept="image/*"
+                      capture="user"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                    {(fotoError || errors.foto) && (
+                      <p className="mt-2 text-xs font-medium text-rose-600">
+                        {fotoError || "Foto wajib diunggah"}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-6">
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    NPA PGRI
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      *Wajib Isi, NPA diawali dengan 332
-                    </span>
-                  </Label>
-                  <Input
-                    type="number"
-                    id="npaPgri"
-                    placeholder="Tuliskan NPA"
-                    defaultValue="332"
-                    {...register("npaPgri", { required: true })}
-                    onChange={(e) => {
-                      const value = e.target.value;
-                      if (value.length <= 11) {
-                        handleNpaChange(e);
-                        setNpaMessage("");
-                      } else {
-                        setNpaMessage("NPA maksimal hanya 11 angka.");
-                      }
-                    }}
-                    className="border-teal-500"
-                  />
-                  {npaMessage && (
-                    <p className="mt-2 text-sm text-red-500">{npaMessage}</p>
-                  )}
-                  {errors.npaPgri && (
-                    <span className="text-red-500 text-sm">
-                      NPA is required
-                    </span>
-                  )}
-                </div>
+              {/* Akun */}
+              <div>
+                <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-400">
+                  Akun Login
+                </h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel required badge="*Harap Diingat">
+                      Email
+                    </FieldLabel>
+                    <Input
+                      type="email"
+                      id="email"
+                      placeholder="nama@email.com"
+                      autoComplete="off"
+                      {...register("email", {
+                        required: "Email wajib diisi",
+                        pattern: {
+                          value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                          message: "Format email tidak valid",
+                        },
+                      })}
+                      className={errors.email ? inputErr : inputOk}
+                    />
+                    <FieldError error={errors.email} />
+                  </div>
 
-                <div className="w-full">
-                                    <Label className="block text-sm font-medium mb-3">
-                    Nomor Rekening
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      BPD Jateng bersumber gaji (tidak wajib diisi)
-                    </span>
-                  </Label>
-                  <Input
-                    type="number"
-                    id="nomorRekening"
-                    placeholder="Rekening"
-                    {...register("nomorRekening")}
-                    className="border-teal-500"
-                  />
-                  {errors.nomorRekening && (
-                    <span className="text-red-500 text-sm">
-                      REKENING is required
-                    </span>
-                  )}
-                </div>
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    NIP
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      Tidak wajib diisi
-                    </span>
-                  </Label>
-                  <Input
-                    type="number"
-                    id="nip"
-                    placeholder="Nomor Induk Pendidik ( NIP )"
-                    {...register("nip")}
-                    className="border-teal-500"
-                  />
-                  {errors.nip && (
-                    <span className="text-red-500 text-sm">
-                      NIP is required
-                    </span>
-                  )}
-                </div>
-
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    NIK
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      *16 Digit
-                    </span>
-                  </Label>
-                  <Input
-                    type="number"
-                    id="nik"
-                    placeholder="16 Digit"
-                    {...register("nik", { required: true })}
-                    className="border-teal-500"
-                  />
-                  {errors.nik && (
-                    <span className="text-red-500 text-sm">
-                      NIK is required
-                    </span>
-                  )}
-                </div>
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    Nama Lengkap
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      *Sesuai Dengan KTP
-                    </span>
-                  </Label>
-                  <Input
-                    type="text"
-                    id="namaLengkap"
-                    placeholder="Sesuai Dengan KTP"
-                    {...register("namaLengkap", { required: true })}
-                    onChange={handleNamaLengkapChange}
-                    className="border-teal-500"
-                  />
-                  {errors.namaLengkap && (
-                    <span className="text-red-500 text-sm">
-                      Nama Lengkap is required
-                    </span>
-                  )}
-                </div>
-
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    Tempat Lahir
-                  </Label>
-                  <Input
-                    type="text"
-                    id="tempatLahir"
-                    placeholder="Tempat Kelahiran"
-                    {...register("tempatLahir", { required: true })}
-                    className="border-teal-500"
-                  />
-                  {errors.tempatLahir && (
-                    <span className="text-red-500 text-sm">
-                      Tempat Lahir is required
-                    </span>
-                  )}
-                </div>
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    Tanggal Lahir
-                  </Label>
-                  <Input
-                    type="date"
-                    id="tanggalLahir"
-                    placeholder="dd/mm/yyyy"
-                    max={today}
-                    {...register("tanggalLahir", { required: true })}
-                    className="border-teal-500"
-                  />
-                  {errors.tanggalLahir && (
-                    <span className="text-red-500 text-sm">
-                      Tanggal Lahir is required
-                    </span>
-                  )}
-                </div>
-
-                <div className="w-full" ref={jenisKelaminRef}>
-                  <Label className="block text-sm font-medium mb-3">
-                    Jenis Kelamin
-                  </Label>
-                  <Controller
-                    name="jenisKelamin"
-                    control={control}
-                    rules={{ required: "Jenis Kelamin is required" }}
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
+                  <div>
+                    <FieldLabel required badge="*Harap Diingat">
+                      Password Login
+                    </FieldLabel>
+                    <div className="relative">
+                      <Input
+                        type={showPassword ? "text" : "password"}
+                        id="password"
+                        placeholder="Minimal 6 karakter"
+                        autoComplete="new-password"
+                        {...register("password", {
+                          required: "Password wajib diisi",
+                          minLength: {
+                            value: 6,
+                            message: "Password minimal 6 karakter",
+                          },
+                        })}
+                        className={`${errors.password ? inputErr : inputOk} pr-11`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        aria-label="Tampilkan password"
                       >
-                        <SelectTrigger
-                          className={`border ${
-                            errors.jenisKelamin
-                              ? "border-red-500"
-                              : "border-teal-500"
-                          } focus:ring-teal-500`}
-                        >
-                          <SelectValue placeholder="Pilih Jenis Kelamin" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="LAKI_LAKI">
-                              Laki - Laki
-                            </SelectItem>
-                            <SelectItem value="PEREMPUAN">Perempuan</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-
-                  {errors.jenisKelamin && (
-                    <span className="text-red-500 text-sm">
-                      Jenis Kelamin is required
-                    </span>
-                  )}
-                </div>
-                <div className="w-full" ref={agamaRef}>
-                  <Label className="block text-sm font-medium mb-3">
-                    Agama
-                  </Label>
-                  <Controller
-                    name="agama"
-                    control={control}
-                    rules={{ required: true }}
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <SelectTrigger
-                          className={`border ${
-                            errors.agama ? "border-red-500" : "border-teal-500"
-                          } focus:ring-teal-500`}
-                        >
-                          <SelectValue placeholder="Pilih Agama" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="ISLAM">Islam</SelectItem>
-                            <SelectItem value="KRISTEN">Kristen</SelectItem>
-                            <SelectItem value="KATOLIK">Katolik</SelectItem>
-                            <SelectItem value="HINDU">Hindu</SelectItem>
-                            <SelectItem value="BUDHA">Budha</SelectItem>
-                            <SelectItem value="KONGHUCU">Konghucu</SelectItem>
-                            <SelectItem value="LAINNYA">Lainya</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {errors.agama && (
-                    <span className="text-red-500 text-sm">
-                      Agama is required
-                    </span>
-                  )}
-                </div>
-
-                <div className="w-full" ref={golonganDarahRef}>
-                  <Label className="block text-sm font-medium mb-3">
-                    Golongan Darah
-                  </Label>
-                  <Controller
-                    name="golonganDarah"
-                    control={control}
-                    rules={{ required: "Golongan Darah is required" }}
-                    render={({ field }) => (
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                      >
-                        <SelectTrigger
-                          className={`border ${
-                            errors.golonganDarah
-                              ? "border-red-500"
-                              : "border-teal-500"
-                          } focus:ring-teal-500`}
-                        >
-                          <SelectValue placeholder="Pilih Golongan Darah" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value="A">A</SelectItem>
-                            <SelectItem value="B">B</SelectItem>
-                            <SelectItem value="AB">AB</SelectItem>
-                            <SelectItem value="O">O</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    )}
-                  />
-                  {errors.golonganDarah && (
-                    <span className="text-red-500 text-sm">
-                      Golongan Darah is required
-                    </span>
-                  )}
+                        {showPassword ? (
+                          <AiOutlineEyeInvisible className="h-5 w-5" />
+                        ) : (
+                          <AiOutlineEye className="h-5 w-5" />
+                        )}
+                      </button>
+                    </div>
+                    <FieldError error={errors.password} />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-6">
-               
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    Kode Pos
-                    <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                      *Wajib Diisi
-                    </span>
-                  </Label>
-                  <Input
-                    type="number"
-                    id="kodePos"
-                    placeholder="Tuliskan Kode Pos"
-                    {...register("kodePos", { required: true })}
-                    className="border-teal-500"
-                  />
-                  {errors.kodePos && (
-                    <span className="text-red-500 text-sm">
-                      Kode Pos wajib diisi.
-                    </span>
-                  )}
-                </div>
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3 sm:flex  sm:items-center">
-                    Nomor Handphone
+              {/* Identitas */}
+              <div>
+                <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-400">
+                  Identitas Diri
+                </h3>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <FieldLabel required badge="Minimal 11 digit">
+                      NPA PGRI
+                    </FieldLabel>
+                    <Input
+                      {...npaField}
+                      type="text"
+                      inputMode="numeric"
+                      id="npaPgri"
+                      placeholder="Contoh: 33201318539"
+                      maxLength={20}
+                      onChange={(e) => {
+                        const digits = onlyDigits(e.target.value);
+                        e.target.value = digits;
+                        lastCheckedNpaRef.current = "";
+                        npaField.onChange(e);
+                        handleNpaChange(digits);
+                      }}
+                      className={errors.npaPgri ? inputErr : inputOk}
+                    />
+                    {npaMessage && (
+                      <p
+                        className={`mt-1.5 text-xs font-medium ${
+                          npaMessage.type === "terdaftar"
+                            ? "text-emerald-700"
+                            : npaMessage.type === "ok"
+                              ? "text-emerald-600"
+                              : "text-amber-600"
+                        }`}
+                      >
+                        {npaMessage.text}
+                        {npaMessage.type === "terdaftar" && (
+                          <>
+                            {" "}
+                            <Link
+                              href="/sign-in"
+                              className="font-semibold text-teal-700 underline"
+                            >
+                              Login
+                            </Link>
+                          </>
+                        )}
+                      </p>
+                    )}
+                    <FieldError error={errors.npaPgri} />
+                  </div>
+
+                  <div>
+                    <FieldLabel required badge="16 digit">
+                      NIK
+                    </FieldLabel>
+                    <Input
+                      {...nikField}
+                      type="text"
+                      inputMode="numeric"
+                      id="nik"
+                      placeholder="16 digit NIK"
+                      maxLength={16}
+                      onChange={(e) => {
+                        e.target.value = onlyDigits(e.target.value).slice(0, 16);
+                        nikField.onChange(e);
+                      }}
+                      className={errors.nik ? inputErr : inputOk}
+                    />
+                    <FieldError error={errors.nik} />
+                  </div>
+
+                  <div>
+                    <FieldLabel required badge="Sesuai KTP">
+                      Nama Lengkap
+                    </FieldLabel>
+                    <Input
+                      {...namaField}
+                      type="text"
+                      id="namaLengkap"
+                      placeholder="Nama sesuai KTP"
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        const parts = value.split(/([.,])/);
+                        parts[0] = parts[0].toUpperCase();
+                        e.target.value = parts.join("");
+                        namaField.onChange(e);
+                      }}
+                      className={errors.namaLengkap ? inputErr : inputOk}
+                    />
+                    <FieldError error={errors.namaLengkap} />
+                  </div>
+
+                  <div>
+                    <FieldLabel optional>NIP</FieldLabel>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      id="nip"
+                      placeholder="Nomor Induk Pendidik (opsional)"
+                      maxLength={30}
+                      {...register("nip")}
+                      className={inputOk}
+                    />
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Boleh dikosongkan bila belum memiliki NIP.
+                    </p>
+                  </div>
+
+                  <div>
+                    <FieldLabel required>Tempat Lahir</FieldLabel>
+                    <Input
+                      type="text"
+                      id="tempatLahir"
+                      placeholder="Tempat kelahiran"
+                      {...register("tempatLahir", {
+                        required: "Tempat Lahir wajib diisi",
+                      })}
+                      className={errors.tempatLahir ? inputErr : inputOk}
+                    />
+                    <FieldError error={errors.tempatLahir} />
+                  </div>
+
+                  <div>
+                    <FieldLabel required>Tanggal Lahir</FieldLabel>
+                    <Input
+                      type="date"
+                      id="tanggalLahir"
+                      max={today}
+                      {...register("tanggalLahir", {
+                        required: "Tanggal Lahir wajib diisi",
+                      })}
+                      className={errors.tanggalLahir ? inputErr : inputOk}
+                    />
+                    <FieldError error={errors.tanggalLahir} />
+                  </div>
+
+                  <div id="jenisKelaminField">
+                    <FieldLabel required>Jenis Kelamin</FieldLabel>
+                    <Controller
+                      name="jenisKelamin"
+                      control={control}
+                      rules={{ required: "Jenis Kelamin wajib dipilih" }}
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            className={errors.jenisKelamin ? inputErr : inputOk}
+                          >
+                            <SelectValue placeholder="Pilih Jenis Kelamin" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="LAKI_LAKI">
+                                Laki - Laki
+                              </SelectItem>
+                              <SelectItem value="PEREMPUAN">
+                                Perempuan
+                              </SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <FieldError error={errors.jenisKelamin} />
+                  </div>
+
+                  <div id="agamaField">
+                    <FieldLabel required>Agama</FieldLabel>
+                    <Controller
+                      name="agama"
+                      control={control}
+                      rules={{ required: "Agama wajib dipilih" }}
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            className={errors.agama ? inputErr : inputOk}
+                          >
+                            <SelectValue placeholder="Pilih Agama" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="ISLAM">Islam</SelectItem>
+                              <SelectItem value="KRISTEN">Kristen</SelectItem>
+                              <SelectItem value="KATOLIK">Katolik</SelectItem>
+                              <SelectItem value="HINDU">Hindu</SelectItem>
+                              <SelectItem value="BUDHA">Budha</SelectItem>
+                              <SelectItem value="KONGHUCU">Konghucu</SelectItem>
+                              <SelectItem value="LAINNYA">Lainnya</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <FieldError error={errors.agama} />
+                  </div>
+
+                  <div id="golonganDarahField">
+                    <FieldLabel required>Golongan Darah</FieldLabel>
+                    <Controller
+                      name="golonganDarah"
+                      control={control}
+                      rules={{ required: "Golongan Darah wajib dipilih" }}
+                      render={({ field }) => (
+                        <Select
+                          value={field.value}
+                          onValueChange={field.onChange}
+                        >
+                          <SelectTrigger
+                            className={
+                              errors.golonganDarah ? inputErr : inputOk
+                            }
+                          >
+                            <SelectValue placeholder="Pilih Golongan Darah" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value="A">A</SelectItem>
+                              <SelectItem value="B">B</SelectItem>
+                              <SelectItem value="AB">AB</SelectItem>
+                              <SelectItem value="O">O</SelectItem>
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      )}
+                    />
+                    <FieldError error={errors.golonganDarah} />
+                  </div>
+
+                  <div>
+                    <FieldLabel required>Nomor Handphone</FieldLabel>
+                    <Input
+                      {...hpField}
+                      type="text"
+                      inputMode="tel"
+                      id="nomorHp"
+                      placeholder="Contoh: 08123456789"
+                      maxLength={16}
+                      onChange={(e) => {
+                        e.target.value = onlyDigits(e.target.value).slice(0, 16);
+                        hpField.onChange(e);
+                      }}
+                      className={errors.nomorHp ? inputErr : inputOk}
+                    />
                     {isWhatsappAktif ? (
                       <a
                         href={`https://wa.me/${formatNomorWhatsapp(nomorHpInput)}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="ml-0 sm:ml-2 inline-flex items-center gap-1 bg-green-500 hover:bg-green-600 text-white text-xs px-2 py-1 rounded-md mt-2 sm:mt-0 w-fit"
+                        className="mt-1.5 inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200"
                       >
-                        <FaWhatsapp className="w-3 h-3" /> WhatsApp Aktif
+                        <FaWhatsapp className="h-3 w-3" /> WhatsApp Aktif
                       </a>
+                    ) : null}
+                    <FieldError error={errors.nomorHp} />
+                  </div>
+
+                  <div>
+                    <FieldLabel required>Kode Pos</FieldLabel>
+                    <Input
+                      {...kodePosField}
+                      type="text"
+                      inputMode="numeric"
+                      id="kodePos"
+                      placeholder="5 digit kode pos"
+                      maxLength={5}
+                      onChange={(e) => {
+                        e.target.value = onlyDigits(e.target.value).slice(0, 5);
+                        kodePosField.onChange(e);
+                      }}
+                      className={errors.kodePos ? inputErr : inputOk}
+                    />
+                    <FieldError error={errors.kodePos} />
+                  </div>
+
+                  <div>
+                    <FieldLabel optional>Nomor Rekening</FieldLabel>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      id="nomorRekening"
+                      placeholder="BPD Jateng bersumber gaji"
+                      {...register("nomorRekening")}
+                      className={inputOk}
+                    />
+                  </div>
+
+                  <div>
+                    <FieldLabel optional>Nama Suami/Istri</FieldLabel>
+                    <Input
+                      type="text"
+                      id="namaSuamiIstri"
+                      placeholder="Nama suami/istri"
+                      {...register("namaSuamiIstri")}
+                      className={inputOk}
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <FieldLabel required badge="Sesuai KTP">
+                      Alamat
+                    </FieldLabel>
+                    <Textarea
+                      id="alamat"
+                      placeholder="JL. RT. RW. Desa, Kecamatan, Kabupaten"
+                      {...register("alamat", {
+                        required: "Alamat wajib diisi",
+                        validate: (value) =>
+                          String(value || "").trim()
+                            ? true
+                            : "Alamat wajib diisi",
+                      })}
+                      className={`min-h-[88px] rounded-xl border bg-white px-3.5 py-2.5 text-sm shadow-sm outline-none transition focus:ring-2 focus:ring-teal-500/70 ${
+                        errors.alamat
+                          ? "border-rose-400 focus:border-rose-500"
+                          : "border-slate-300 focus:border-teal-500"
+                      }`}
+                    />
+                    <FieldError error={errors.alamat} />
+                  </div>
+
+                  {/* Nama Anak */}
+                  <div className="sm:col-span-2">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <FieldLabel optional>Nama Anak</FieldLabel>
+                      <Button
+                        type="button"
+                        onClick={handleAddInput}
+                        className="h-8 rounded-lg bg-teal-50 px-3 text-xs font-semibold text-teal-700 hover:bg-teal-100"
+                      >
+                        + Tambah Anak
+                      </Button>
+                    </div>
+                    {namaAnak.length === 0 ? (
+                      <p className="text-xs text-slate-400">
+                        Kosongkan bila tidak ada.
+                      </p>
                     ) : (
-                      <span className="ml-0 sm:ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md mt-2 sm:mt-0 block">
-                        *Tertaut Akun Whatsapp
-                      </span>
+                      <div className="space-y-2">
+                        {namaAnak.map((name, index) => (
+                          <div key={index} className="flex items-center gap-2">
+                            <Input
+                              className={inputOk}
+                              type="text"
+                              placeholder={`Nama Anak ${index + 1}`}
+                              value={name}
+                              onChange={(e) => handleChangeAnak(index, e)}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveInput(index)}
+                              className="inline-flex h-11 items-center justify-center rounded-xl bg-rose-50 px-3 text-xs font-semibold text-rose-600 transition hover:bg-rose-100"
+                            >
+                              Hapus
+                            </button>
+                          </div>
+                        ))}
+                      </div>
                     )}
-                  </Label>
-                  <Input
-                    type="number"
-                    id="nomorHp"
-                    placeholder="Nomor Handphone Aktif"
-                    {...register("nomorHp", { required: true })}
-                    className="border-teal-500"
-                  />
-                  {errors.nomorHp && (
-                    <span className="text-red-500 text-sm">
-                      Nomor Handphone is required
-                    </span>
-                  )}
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mt-6">
-                <div className="w-full">
-                  <Label className="block text-sm font-medium mb-3">
-                    Nama Suami/Istri
-                  </Label>
-                  <Input
-                    type="text"
-                    id="namaSuamiIstri"
-                    placeholder=" Nama Suami/Istri"
-                    {...register("namaSuamiIstri")}
-                    className="border-teal-500"
-                  />
-                  {errors.namaSuamiIstri && (
-                    <span className="text-red-500 text-sm">
-                      Nama Suami is required
-                    </span>
-                  )}
-                </div>
-                <div className="w-full">
-                  {namaAnak.map((name, index) => (
-                    <div key={index} className="mb-3 flex items-center">
-                      <div className="flex-1">
-                        <Label className="block text-sm font-medium mb-1">
-                          Nama Anak {index + 1}
-                        </Label>
-                        <Input
-                          className="block w-full text-sm p-2 mt-2 mb-2 border-teal-500 rounded"
-                          type="text"
-                          placeholder={`Tuliskan Nama Anak ${index + 1}`}
-                          value={name}
-                          onChange={(e) => handleChange(index, e)}
-                        />
-                      </div>
-                      <Button
-                        type="button"
-                        onClick={() => handleRemoveInput(index)}
-                        className="ml-2 p-2 bg-red-500 text-white rounded mt-4 hover:bg-red-500"
-                      >
-                        Hapus
-                      </Button>
-                    </div>
-                  ))}
-                  <Button
-                    type="button"
-                    onClick={handleAddInput}
-                    className="mt-3 p-2 bg-teal-500 text-white rounded hover:bg-teal-500"
+              {/* Lokasi */}
+              <div
+                id="lokasiSection"
+                className={`rounded-2xl border p-4 sm:p-5 ${
+                  hasLocation
+                    ? "border-emerald-200 bg-emerald-50/40"
+                    : "border-amber-200 bg-amber-50/40"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                      hasLocation
+                        ? "bg-emerald-100 text-emerald-600"
+                        : "bg-amber-100 text-amber-600"
+                    }`}
                   >
-                    + Tambah Anak
-                  </Button>
-                </div>
-              </div>
- <div>
-                  <div className="w-full gap-6 mt-6">
-                    <Label className="block text-sm font-medium mb-3">
-                      Alamat
-                      <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                        *Sesuai Dengan KTP
-                      </span>
-                    </Label>
-                    <Controller
-                      name="alamat"
-                      control={control}
-                      render={({ field }) => (
-                        <Textarea
-                          className="border-teal-500"
-                          placeholder="JL. RT.  RW.  Desa, Kecamatan, Kabupaten"
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                      )}
-                    />
+                    <FaMapMarkerAlt className="h-5 w-5" />
                   </div>
-                  <div className="w-full mt-4">
-                    <Label className="block text-sm font-medium mb-3">
-                      Cari Lokasi
-                      <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                        *Wajib Isi Lokasi
-                      </span>
-                    </Label>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Lokasi Rumah <span className="text-rose-500">*</span>
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Wajib diisi. Klik Get Location atau cari lokasi, lalu
+                      geser pin peta bila perlu.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">
+                  <div className="space-y-3 lg:col-span-2">
+                    <button
+                      type="button"
+                      onClick={handleGetLocation}
+                      disabled={loadingLokasi}
+                      className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-teal-600 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-wait disabled:opacity-70"
+                    >
+                      {loadingLokasi ? (
+                        <>
+                          <FaSpinner className="h-4 w-4 animate-spin" />
+                          Mendapatkan Lokasi...
+                        </>
+                      ) : (
+                        <>
+                          <FaLocationArrow className="h-4 w-4" />
+                          Get Location
+                        </>
+                      )}
+                    </button>
+
                     <div className="relative">
+                      <FaSearch className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                       <Input
                         type="text"
                         id="cariLokasi"
-                        placeholder="Cari nama jalan, desa, kecamatan, atau tempat..."
+                        placeholder="Cari jalan, desa, kecamatan..."
                         value={lokasiSearch}
                         onChange={(e) => {
                           setLokasiSearch(e.target.value);
                           if (lokasiLabel) setLokasiLabel("");
                         }}
-                        className="border-teal-500"
+                        className={`${inputOk} pl-9`}
                       />
                       {searchingLokasi && (
-                        <p className="text-xs text-gray-500 mt-1">
+                        <p className="mt-1.5 text-xs text-slate-500">
                           Mencari lokasi...
                         </p>
                       )}
                       {lokasiOptions.length > 0 && (
-                        <div className="mt-1 max-h-48 overflow-y-auto border rounded bg-white z-20 absolute w-full shadow-lg">
+                        <div className="absolute z-30 mt-1 max-h-48 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
                           {lokasiOptions.map((item, idx) => (
                             <button
                               type="button"
                               key={`${item.place_id}-${idx}`}
                               onClick={() => pilihLokasi(item)}
-                              className="block w-full text-left px-3 py-2 text-sm hover:bg-slate-100 border-b last:border-b-0"
+                              className="block w-full border-b border-slate-100 px-3 py-2 text-left text-xs text-slate-700 transition last:border-b-0 hover:bg-teal-50"
                             >
                               {item.display_name}
                             </button>
@@ -1687,608 +1810,569 @@ const Page = () => {
                         </div>
                       )}
                     </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 mt-3">
-                    <button
-                      type="button"
-                      onClick={handleGetLocation}
-                      className="p-2 bg-teal-500 text-white rounded hover:bg-teal-600"
-                    >
-                      {loading ? "Mendapatkan Lokasi..." : "Get Location"}
-                    </button>
 
-                    {latitude && longitude ? (
-                      <span className="inline-flex items-center gap-1 bg-green-100 text-green-800 border border-green-500 text-sm px-2 py-1 rounded-md">
-                        Lokasi aktif: {latitude.toFixed(5)},{" "}
-                        {longitude.toFixed(5)}
-                      </span>
+                    {hasLocation ? (
+                      <div className="rounded-xl border border-emerald-200 bg-white p-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
+                            <FaCheckCircle className="h-3.5 w-3.5" />
+                            Lokasi siap digunakan
+                          </p>
+                          <button
+                            type="button"
+                            onClick={clearLokasi}
+                            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-semibold text-slate-500 underline transition hover:text-rose-600"
+                          >
+                            <FaTimesCircle className="h-3 w-3" />
+                            Hapus lokasi
+                          </button>
+                        </div>
+                        <p className="mt-1 break-words text-xs text-slate-600">
+                          {lokasiLabel || "Lokasi dipilih pada peta"}
+                        </p>
+                        <p className="mt-1 text-[11px] font-medium text-slate-500">
+                          {Number(latitude).toFixed(6)},{" "}
+                          {Number(longitude).toFixed(6)}
+                        </p>
+                        {lokasiTersimpan && (
+                          <p className="mt-1.5 text-[11px] text-emerald-700">
+                            Lokasi tersimpan sementara di perangkat ini dan
+                            otomatis muncul lagi saat halaman dibuka kembali.
+                          </p>
+                        )}
+                      </div>
                     ) : (
-                      <span className="text-red-500 text-sm">
-                        Lokasi wajib diisi. Klik Get Location atau cari lokasi.
-                      </span>
+                      <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
+                        Lokasi belum diisi. Klik Get Location atau pilih lokasi
+                        dari hasil pencarian.
+                      </div>
                     )}
                   </div>
-                  {lokasiLabel && (
-                    <div className="mt-2 flex items-start gap-2 bg-teal-50 border border-teal-500 rounded-md px-3 py-2">
-                      <span className="font-semibold text-teal-700 text-sm shrink-0">
-                        Tag Lokasi:
-                      </span>
-                      <span className="text-sm text-gray-700 break-words">
-                        {lokasiLabel}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              <div className="w-full col-span-2">
-                <h2 className="text-2xl font-semibold text-gray-800">
-                  Maps Lokasi Rumah
-                </h2>
-                {latitude && longitude && (
-                  <div>
-                    <MapComponent
-                      latitude={latitude}
-                      longitude={longitude}
-                      locationLabel={lokasiLabel}
-                      onPositionChange={(lat, lng) => {
-                        setLatitude(lat);
-                        setLongitude(lng);
-                        reverseGeocode(lat, lng);
-                      }}
-                    />
+
+                  <div className="lg:col-span-3">
+                    {hasLocation ? (
+                      <MapComponent
+                        latitude={Number(latitude)}
+                        longitude={Number(longitude)}
+                        locationLabel={lokasiLabel}
+                        onPositionChange={(lat, lng) => {
+                          setLatitude(lat);
+                          setLongitude(lng);
+                          setLokasiLabel(
+                            `Koordinat: ${Number(lat).toFixed(6)}, ${Number(lng).toFixed(6)}`,
+                          );
+                          reverseGeocode(lat, lng);
+                        }}
+                      />
+                    ) : (
+                      <div className="flex h-[220px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-white text-center text-slate-400 sm:h-[280px]">
+                        <FaMapMarkerAlt className="h-8 w-8" />
+                        <p className="mt-2 max-w-[220px] text-xs">
+                          Peta akan muncul setelah lokasi ditemukan.
+                        </p>
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
-              <div className="col-span-1 sm:col-span-2 flex justify-between mt-4">
-                <Button
-                  type="button"
-                  className="text-white bg-gray-400 hover:bg-gray-500 focus:ring-4 focus:ring-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center mb-2"
-                  onClick={handleBackClick}
-                >
-                  Kembali
-                </Button>
-                <Button onClick={nextStep}>Next</Button>
-              </div>
-            </form>
-          </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <Button
+                type="button"
+                onClick={() => goToStep(1)}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-100"
+              >
+                <FaArrowLeft className="h-3.5 w-3.5" />
+                Kembali
+              </Button>
+              <Button
+                type="submit"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700"
+              >
+                Lanjut ke Data Pekerjaan
+                <FaArrowRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </form>
         )}
 
+        {/* STEP 3 - DATA PEKERJAAN */}
         {step === 3 && (
-          <div>
-            <form
-              onSubmit={handleSubmit(onSubmit, onInvalidSubmit)}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-white p-4 sm:p-8 rounded-lg shadow-lg"
-            >
-              <div className="w-full" ref={dropdownRef}>
-                <Label className="block text-sm font-medium mb-3">
-                  Cabang
-                  <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                    *Isi Sesuai Tempat Tugas
-                  </span>
-                </Label>
-                <Controller
-                  name="cabang"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <div className="relative" ref={dropdownRef}>
-                      <Input
-                        type="text"
-                        value={selectedCabang || field.value}
-                        onClick={() => setShowDropdown((prev) => !prev)}
-                        readOnly
-                        className="w-full p-2 border-teal-500 rounded focus:outline-none"
-                        placeholder="Pilih Cabang"
-                      />
+          <form
+            onSubmit={handleSubmit(submitRegistration, onInvalidStep3)}
+            className="overflow-hidden rounded-3xl border border-white/70 bg-white shadow-xl shadow-teal-900/5"
+          >
+            <div className="border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+                  <FaClipboardCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 sm:text-lg">
+                    Data Pekerjaan
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+                    Kolom bertanda <span className="font-semibold text-rose-500">*</span>{" "}
+                    wajib diisi. Bila ada yang kurang, akan ditampilkan daftar
+                    kolom yang belum lengkap.
+                  </p>
+                </div>
+              </div>
+            </div>
 
-                      {showDropdown && (
-                        <div className="mt-1 max-h-40 overflow-y-auto border p-2 rounded absolute z-10 bg-slate-200 w-full">
-                          <div className="px-1">
+            <div className="space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* Cabang */}
+                <div id="cabang" ref={dropdownRef}>
+                  <FieldLabel required badge="Sesuai Tempat Tugas">
+                    Cabang / Kecamatan
+                  </FieldLabel>
+                  <Controller
+                    name="cabang"
+                    control={control}
+                    rules={{ required: "Cabang/Kecamatan wajib dipilih" }}
+                    render={({ field }) => (
+                      <div className="relative">
+                        <Input
+                          type="text"
+                          value={selectedCabang || field.value || ""}
+                          onClick={() => setShowDropdown((prev) => !prev)}
+                          readOnly
+                          className={`${errors.cabang ? inputErr : inputOk} cursor-pointer`}
+                          placeholder="Pilih Cabang"
+                        />
+                        {showDropdown && (
+                          <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
                             <Input
                               type="text"
                               placeholder="Cari Cabang..."
-                              className="w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-teal-500"
+                              className={`${inputOk} mb-1 h-9 text-xs`}
                               value={searchTerm}
                               onChange={(e) => setSearchTerm(e.target.value)}
                               autoFocus
                             />
-                          </div>
-
-                          {filteredCabang.length > 0 ? (
-                            filteredCabang
-                              .filter((item) =>
-                                item.kecamatan
-                                  .toLowerCase()
-                                  .includes(searchTerm.toLowerCase()),
-                              )
-                              .map((item) => (
-                                <div
+                            {filteredCabang.length > 0 ? (
+                              filteredCabang.map((item) => (
+                                <button
+                                  type="button"
                                   key={item.idKecamatan}
-                                  className="cursor-pointer p-2 hover:bg-slate-100 mt-2"
+                                  className="block w-full cursor-pointer rounded-lg p-2 text-left text-sm text-slate-700 hover:bg-teal-50"
                                   onClick={() => {
                                     setSelectedCabang(item.kecamatan);
                                     field.onChange(item.kecamatan);
                                     setShowDropdown(false);
                                     setSearchTerm("");
+                                    if (selectedUnitKerja) {
+                                      setSelectedUnitKerja("");
+                                      setValue("unitKerja", "");
+                                    }
                                   }}
                                 >
                                   {item.kecamatan}
-                                </div>
+                                </button>
                               ))
-                          ) : (
-                            <div className="p-2">Cabang tidak ditemukan</div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                />
+                            ) : (
+                              <div className="p-2 text-sm text-slate-500">
+                                Cabang tidak ditemukan
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  />
+                  <FieldError error={errors.cabang} />
+                </div>
 
-                {errors.cabang && (
-                  <span className="text-red-500 text-sm">
-                    Kecamatan/Cabang harus dipilih
-                  </span>
-                )}
-              </div>
+                {/* Unit Kerja */}
+                <div id="unitKerja" ref={dropdownRefUnitKerja}>
+                  <FieldLabel required>Unit Kerja</FieldLabel>
+                  <Controller
+                    name="unitKerja"
+                    control={control}
+                    rules={{ required: "Unit Kerja wajib dipilih" }}
+                    render={({ field }) => (
+                      <div className="relative">
+                        <Input
+                          type="text"
+                          value={selectedUnitKerja || field.value || ""}
+                          onClick={() => setShowDropdownUnitKerja(true)}
+                          readOnly
+                          className={`${errors.unitKerja ? inputErr : inputOk} cursor-pointer`}
+                          placeholder="Pilih Unit Kerja"
+                        />
+                        {showDropdownUnitKerja && (
+                          <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                            <Input
+                              type="text"
+                              placeholder="Cari Unit Kerja..."
+                              className={`${inputOk} mb-1 h-9 text-xs`}
+                              value={searchTermUnitKerja}
+                              onChange={(e) =>
+                                setSearchTermUnitKerja(e.target.value)
+                              }
+                              autoFocus
+                            />
+                            {filteredUnitKerjaByCabang.length > 0 ? (
+                              filteredUnitKerjaByCabang.map((item) => (
+                                <button
+                                  type="button"
+                                  key={item.id}
+                                  className="block w-full cursor-pointer rounded-lg p-2 text-left text-sm text-slate-700 hover:bg-teal-50"
+                                  onClick={() => {
+                                    setSelectedUnitKerja(item.unitKerja);
+                                    setShowDropdownUnitKerja(false);
+                                    field.onChange(item.unitKerja);
+                                    setSearchTermUnitKerja("");
+                                  }}
+                                >
+                                  {item.unitKerja}
+                                </button>
+                              ))
+                            ) : (
+                              <div className="p-2 text-sm text-slate-500">
+                                {selectedCabang
+                                  ? "Unit kerja tidak ditemukan untuk cabang ini"
+                                  : "Pilih cabang terlebih dahulu"}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  />
+                  <FieldError error={errors.unitKerja} />
+                </div>
 
-              <div className="w-full" ref={dropdownRefUnitKerja}>
-                <label className="block text-sm font-medium mb-3">
-                  Unit Kerja
-                </label>
-                <Controller
-                  name="unitKerja"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <div className="relative">
-                      <Input
-                        type="text"
-                        value={selectedUnitKerja || field.value}
-                        onClick={() => setShowDropdownUnitKerja(true)}
-                        readOnly
-                        className="w-full p-2 border-teal-500 rounded focus:outline-none"
-                        placeholder="Pilih Unit Kerja"
-                      />
-
-                      {showDropdownUnitKerja && (
-                        <div
-                          ref={dropdownRef}
-                          className="mt-1 max-h-40 overflow-y-auto border p-2 rounded absolute z-10 bg-slate-200 w-full"
+                <div id="jabatan">
+                  <FieldLabel required>Jabatan</FieldLabel>
+                  <Controller
+                    name="jabatan"
+                    control={control}
+                    rules={{ required: "Jabatan wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={errors.jabatan ? inputErr : inputOk}
                         >
-                          <Input
-                            type="text"
-                            placeholder="Cari Unit Kerja..."
-                            className="w-full p-2 border rounded focus:outline-none focus:ring-2 focus:ring-teal-500"
-                            value={searchTermUnitKerja}
-                            onChange={(e) =>
-                              setSearchTermUnitKerja(e.target.value)
-                            }
-                            autoFocus
-                          />
-
-                          {filteredUnitKerjaByCabang.map((item) => (
-                            <div
-                              key={item.id}
-                              className="cursor-pointer p-2 hover:bg-slate-100 mt-2"
-                              onClick={() => {
-                                setSelectedUnitKerja(item.unitKerja);
-                                setShowDropdownUnitKerja(false);
-                                field.onChange(item.unitKerja);
-                                setSearchTermUnitKerja("");
-                              }}
-                            >
-                              {item.unitKerja}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                />
-
-                {errors.unitKerja && (
-                  <span className="text-red-500 text-sm">
-                    Unit Kerja harus dipilih
-                  </span>
-                )}
-              </div>
-
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Jabatan
-                </Label>
-                <Controller
-                  name="jabatan"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={jabatanRef}
-                      >
-                        <SelectValue placeholder="Pilih Jabatan" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {jabatan.map((item) => (
-                            <SelectItem key={item.id} value={item.jabatan}>
-                              {item.jabatan}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.jabatan && (
-                  <span className="text-red-500 text-sm">
-                    Jabatan is required
-                  </span>
-                )}
-              </div>
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Tingkat Sekolah
-                </Label>
-                <Controller
-                  name="tingkatSekolah"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={tingkatSekolahRef}
-                      >
-                        <SelectValue placeholder="Pilih Jenjang Sekolah" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="PAUD">PAUD</SelectItem>
-                          <SelectItem value="TK_RA">TK/RA</SelectItem>
-                          <SelectItem value="SD_MI">SD/MI</SelectItem>
-                          <SelectItem value="SMP_MTS">SMP/MTS</SelectItem>
-                          <SelectItem value="SMA_MA">SMA/MA</SelectItem>
-                          <SelectItem value="SMK">SMK</SelectItem>
-                          <SelectItem value="SEKOLAH_LUAR_BIASA">
-                            SEKOLAH LUAR BIASA
-                          </SelectItem>
-                          <SelectItem value="PERGURUAN_TINGGI">
-                            PERGURUAN TINGGI
-                          </SelectItem>
-                          <SelectItem value="LAINNYA">Lainnya</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.tingkatSekolah && (
-                  <span className="text-red-500 text-sm">
-                    Tingkat Sekolah is required
-                  </span>
-                )}
-              </div>
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Status Sekolah
-                </Label>
-                <Controller
-                  name="statusSekolah"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={statusSekolahRef}
-                      >
-                        <SelectValue placeholder="Pilih Status Sekolah" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="SWASTA">Swasta</SelectItem>
-                          <SelectItem value="NEGERI">Negeri</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.statusSekolah && (
-                  <span className="text-red-500 text-sm">
-                    Status Sekolah is required
-                  </span>
-                )}
-              </div>
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Status Pegawai
-                </Label>
-                <Controller
-                  name="statusPegawai"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={statusPegawaiRef}
-                      >
-                        <SelectValue placeholder="Pilih Status Pegawai" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="PNS">PNS</SelectItem>
-                          <SelectItem value="NON_PNS">NON_PNS</SelectItem>
-                          <SelectItem value="PPPK">PPPK</SelectItem>
-                          <SelectItem value="GTY">GTY</SelectItem>
-                          <SelectItem value="GTTY">GTTY</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.statusPegawai && (
-                  <span className="text-red-500 text-sm">
-                    Status Pegawai is required
-                  </span>
-                )}
-              </div>
-
-              <div className="w-full" ref={tahunDiangkatRef}>
-                <Label className="block text-sm font-medium mb-3">
-                  Tahun Diangkat PNS/P3K/GTT/GTY
-                </Label>
-                <Input
-                  type="date"
-                  id="tahunDiangkat"
-                  placeholder="dd/mm/yyyy"
-                  {...register("tahunDiangkat", { required: true })}
-                  className="border-teal-500"
-                />
-                {errors.tahunDiangkat && (
-                  <span className="text-red-500 text-sm">Wajib Diisi</span>
-                )}
-              </div>
-
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Pangkat Golongan
-                </Label>
-                <Controller
-                  name="pangkatGolongan"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={pangkatGolonganRef}
-                      >
-                        <SelectValue placeholder="Pilih Golongan" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {golonganJabatan.map((item) => (
-                            <SelectItem key={item.id} value={item.golongan}>
-                              {item.golongan}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.pangkatGolongan && (
-                  <span className="text-red-500 text-sm">
-                    Pangkat Golongan is required
-                  </span>
-                )}
-              </div>
-
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Pendidikan Terakhir
-                </Label>
-                <Controller
-                  name="pendidikanTerakhir"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={pendidikanTerakhirRef}
-                      >
-                        <SelectValue placeholder="Pilih Pendidikan" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="SMA">SMA</SelectItem>
-                          <SelectItem value="SMK">SMK</SelectItem>
-                          <SelectItem value="DIPLOMA">DIPLOMA</SelectItem>
-                          <SelectItem value="SARJANA">SARJANA</SelectItem>
-                          <SelectItem value="MAGISTER">MAGISTER</SelectItem>
-                          <SelectItem value="DOKTOR">DOKTOR</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.pendidikanTerakhir && (
-                  <span className="text-red-500 text-sm">
-                    Pendidikan Terakhir is required
-                  </span>
-                )}
-              </div>
-
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Sertifikat Pendidik
-                </Label>
-                <Controller
-                  name="sertifikatPendidik"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={sertifikatPendidikRef}
-                      >
-                        <SelectValue placeholder="Pilih Sertifikat" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="YA">Sudah</SelectItem>
-                          <SelectItem value="TIDAK">Belum</SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                {errors.sertifikatPendidik && (
-                  <span className="text-red-500 text-sm">
-                    Sertifikat Pendidik is required
-                  </span>
-                )}
-              </div>
-
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Golongan Jabatan
-                </Label>
-                <Controller
-                  name="golonganJabatan"
-                  control={control}
-                  rules={{ required: true }}
-                  render={({ field }) => (
-                    <Select value={field.value} onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="border border-teal-500"
-                        ref={golonganJabatanRef}
-                      >
-                        <SelectValue placeholder="Pilih Golongan Jabatan" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          <SelectItem value="PENDIDIK">Pendidik</SelectItem>
-                          <SelectItem value="TENAGA KEPENDIDIKAN">
-                            Tenaga Pendidik
-                          </SelectItem>
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                  )}
-                />
-                <div>
-                  <span className="text-sm text-teal-500">
-                    *Pendidik Usia 60 Tahun
-                  </span>
+                          <SelectValue placeholder="Pilih Jabatan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {jabatan.map((item) => (
+                              <SelectItem key={item.id} value={item.jabatan}>
+                                {item.jabatan}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError error={errors.jabatan} />
                 </div>
-                <div>
-                  <span className="text-sm text-teal-500">
-                    *Tenaga Pendidik usia Pensiun 58 Tahun
-                  </span>
+
+                <div id="tingkatSekolah">
+                  <FieldLabel required>Tingkat Sekolah</FieldLabel>
+                  <Controller
+                    name="tingkatSekolah"
+                    control={control}
+                    rules={{ required: "Tingkat Sekolah wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={errors.tingkatSekolah ? inputErr : inputOk}
+                        >
+                          <SelectValue placeholder="Pilih Jenjang Sekolah" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="PAUD">PAUD</SelectItem>
+                            <SelectItem value="TK_RA">TK/RA</SelectItem>
+                            <SelectItem value="SD_MI">SD/MI</SelectItem>
+                            <SelectItem value="SMP_MTS">SMP/MTS</SelectItem>
+                            <SelectItem value="SMA_MA">SMA/MA</SelectItem>
+                            <SelectItem value="SMK">SMK</SelectItem>
+                            <SelectItem value="SEKOLAH_LUAR_BIASA">
+                              SEKOLAH LUAR BIASA
+                            </SelectItem>
+                            <SelectItem value="PERGURUAN_TINGGI">
+                              PERGURUAN TINGGI
+                            </SelectItem>
+                            <SelectItem value="LAINNYA">Lainnya</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError error={errors.tingkatSekolah} />
                 </div>
-                {errors.golonganJabatan && (
-                  <span className="text-red-500 text-sm">
-                    Pangkat/Golongan is required
-                  </span>
+
+                <div id="statusSekolah">
+                  <FieldLabel required>Status Sekolah</FieldLabel>
+                  <Controller
+                    name="statusSekolah"
+                    control={control}
+                    rules={{ required: "Status Sekolah wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={errors.statusSekolah ? inputErr : inputOk}
+                        >
+                          <SelectValue placeholder="Pilih Status Sekolah" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="SWASTA">Swasta</SelectItem>
+                            <SelectItem value="NEGERI">Negeri</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError error={errors.statusSekolah} />
+                </div>
+
+                <div id="statusPegawai">
+                  <FieldLabel required>Status Pegawai</FieldLabel>
+                  <Controller
+                    name="statusPegawai"
+                    control={control}
+                    rules={{ required: "Status Pegawai wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={errors.statusPegawai ? inputErr : inputOk}
+                        >
+                          <SelectValue placeholder="Pilih Status Pegawai" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="PNS">PNS</SelectItem>
+                            <SelectItem value="NON_PNS">NON PNS</SelectItem>
+                            <SelectItem value="PPPK">PPPK</SelectItem>
+                            <SelectItem value="GTY">GTY</SelectItem>
+                            <SelectItem value="GTTY">GTTY</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError error={errors.statusPegawai} />
+                </div>
+
+                <div id="tahunDiangkat">
+                  <FieldLabel required>
+                    Tahun Diangkat PNS/P3K/GTT/GTY
+                  </FieldLabel>
+                  <Input
+                    type="date"
+                    id="tahunDiangkat"
+                    {...register("tahunDiangkat", {
+                      required: "Tahun Diangkat wajib diisi",
+                    })}
+                    className={errors.tahunDiangkat ? inputErr : inputOk}
+                  />
+                  <FieldError error={errors.tahunDiangkat} />
+                </div>
+
+                <div id="pangkatGolongan">
+                  <FieldLabel required>Pangkat Golongan</FieldLabel>
+                  <Controller
+                    name="pangkatGolongan"
+                    control={control}
+                    rules={{ required: "Pangkat Golongan wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={
+                            errors.pangkatGolongan ? inputErr : inputOk
+                          }
+                        >
+                          <SelectValue placeholder="Pilih Golongan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {golonganJabatan.map((item) => (
+                              <SelectItem key={item.id} value={item.golongan}>
+                                {item.golongan}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError error={errors.pangkatGolongan} />
+                </div>
+
+                <div id="pendidikanTerakhir">
+                  <FieldLabel required>Pendidikan Terakhir</FieldLabel>
+                  <Controller
+                    name="pendidikanTerakhir"
+                    control={control}
+                    rules={{ required: "Pendidikan Terakhir wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={
+                            errors.pendidikanTerakhir ? inputErr : inputOk
+                          }
+                        >
+                          <SelectValue placeholder="Pilih Pendidikan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="SMA">SMA</SelectItem>
+                            <SelectItem value="SMK">SMK</SelectItem>
+                            <SelectItem value="DIPLOMA">DIPLOMA</SelectItem>
+                            <SelectItem value="SARJANA">SARJANA</SelectItem>
+                            <SelectItem value="MAGISTER">MAGISTER</SelectItem>
+                            <SelectItem value="DOKTOR">DOKTOR</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError error={errors.pendidikanTerakhir} />
+                </div>
+
+                <div id="sertifikatPendidik">
+                  <FieldLabel required>Sertifikat Pendidik</FieldLabel>
+                  <Controller
+                    name="sertifikatPendidik"
+                    control={control}
+                    rules={{ required: "Sertifikat Pendidik wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={
+                            errors.sertifikatPendidik ? inputErr : inputOk
+                          }
+                        >
+                          <SelectValue placeholder="Pilih Sertifikat" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="YA">Sudah</SelectItem>
+                            <SelectItem value="TIDAK">Belum</SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <FieldError error={errors.sertifikatPendidik} />
+                </div>
+
+                <div id="golonganJabatan" className="sm:col-span-2">
+                  <FieldLabel required>Golongan Jabatan</FieldLabel>
+                  <Controller
+                    name="golonganJabatan"
+                    control={control}
+                    rules={{ required: "Golongan Jabatan wajib dipilih" }}
+                    render={({ field }) => (
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <SelectTrigger
+                          className={
+                            errors.golonganJabatan ? inputErr : inputOk
+                          }
+                        >
+                          <SelectValue placeholder="Pilih Golongan Jabatan" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            <SelectItem value="PENDIDIK">Pendidik</SelectItem>
+                            <SelectItem value="TENAGA KEPENDIDIKAN">
+                              Tenaga Kependidikan
+                            </SelectItem>
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                    )}
+                  />
+                  <p className="mt-1.5 text-[11px] text-slate-500">
+                    *Pendidik usia pensiun 60 tahun • *Tenaga Kependidikan usia
+                    pensiun 58 tahun
+                  </p>
+                  <FieldError error={errors.golonganJabatan} />
+                </div>
+
+                <div id="mengajar" className="sm:col-span-2">
+                  <FieldLabel required badge="Mata Pelajaran">
+                    Mengajar
+                  </FieldLabel>
+                  <Input
+                    type="text"
+                    id="mengajar"
+                    placeholder="Mata pelajaran yang diajarkan"
+                    {...register("mengajar", {
+                      required: "Mengajar wajib diisi",
+                      validate: (value) =>
+                        String(value || "").trim()
+                          ? true
+                          : "Mengajar wajib diisi",
+                    })}
+                    className={errors.mengajar ? inputErr : inputOk}
+                  />
+                  <FieldError error={errors.mengajar} />
+                </div>
+              </div>
+
+              <div className="flex items-start gap-2 rounded-2xl border border-teal-100 bg-teal-50/70 p-3 text-xs text-teal-800">
+                <FaLock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <p>
+                  Setelah dikirim, status pendaftaran menjadi{" "}
+                  <span className="font-bold">Menunggu Verifikasi Admin</span>.
+                  Status berubah menjadi{" "}
+                  <span className="font-bold">Selesai</span> setelah admin
+                  memverifikasi akun Anda.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+              <Button
+                type="button"
+                onClick={() => {
+                  setStep(2);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-600 ring-1 ring-slate-200 transition hover:bg-slate-100"
+              >
+                <FaArrowLeft className="h-3.5 w-3.5" />
+                Kembali ke Data Pribadi
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-teal-600 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting ? (
+                  <>
+                    <FaSpinner className="h-4 w-4 animate-spin" />
+                    Memproses...
+                  </>
+                ) : (
+                  <>
+                    <FaCheckCircle className="h-4 w-4" />
+                    Kirim Pendaftaran
+                  </>
                 )}
-              </div>
-
-              <div className="w-full">
-                <Label className="block text-sm font-medium mb-3">
-                  Mengajar
-                  <span className="ml-2 bg-teal-500 text-white text-xs px-2 py-1 rounded-md">
-                    *Mata Pelajaran
-                  </span>
-                </Label>
-                <Input
-                  className="mt-2 sm:mt-2 border-teal-500"
-                  type="text"
-                  id="mengajar"
-                  placeholder="Mengajar"
-                  {...register("mengajar", { required: true })}
-                />
-                {errors.mengajar && (
-                  <span className="text-red-500 text-sm">
-                    Mengajar is required
-                  </span>
-                )}
-              </div>
-              <div className="w-full">
-                <Input
-                  type="hidden"
-                  id="mulaiJadiAnggotaPgri"
-                  value={today}
-                  {...register("mulaiJadiAnggotaPgri")}
-                />
-              </div>
-
-              <div className="col-span-1 sm:col-span-2 flex justify-between mt-4">
-                <Button
-                  type="button"
-                  onClick={prevStep}
-                  className="text-white bg-gray-400 hover:bg-gray-500 focus:ring-4 focus:ring-gray-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center mb-2"
-                >
-                  Kembali
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    if (isSubmitClicked) {
-                      const isValid = validateForm(errors, {
-                        jabatan: jabatanRef,
-                        pangkatGolongan: pangkatGolonganRef,
-                        tingkatSekolah: tingkatSekolahRef,
-                        statusSekolah: statusSekolahRef,
-                        statusPegawai: statusPegawaiRef,
-                        pangkatGolongan: pangkatGolonganRef,
-                        tahunDiangkat: tahunDiangkatRef,
-                        pendidikanTerakhir: pendidikanTerakhirRef,
-                        sertifikatPendidik: sertifikatPendidikRef,
-                        golonganJabatan: golonganJabatanRef,
-                        cabang: dropdownRef,
-                        unitKerja: dropdownRefUnitKerja,
-                      });
-
-                      if (isValid) {
-                        setNotification({
-                          type: "success",
-                          message: "Form sudah lengkap!",
-                        });
-                      } else {
-                        setNotification({
-                          type: "error",
-                          message: "Form masih ada yang belum valid!",
-                        });
-                      }
-                    } else {
-                      setNotification({
-                        type: "error",
-                        message: "Klik Submit terlebih dahulu!",
-                      });
-                    }
-                  }}
-                  className="text-white bg-red-500 hover:bg-red-600 focus:ring-4 focus:ring-yellow-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center mb-2"
-                  disabled={!isSubmitClicked}
-                >
-                  <AiOutlineWarning className="h-5 w-5 mr-2 text-yellow-400" />
-                  Belum Terisi
-                </Button>
-
-                <Button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="text-white bg-teal-500 hover:bg-teal-600 focus:ring-4 focus:ring-teal-300 font-medium rounded-lg text-sm px-5 py-2.5 text-center mb-2 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isSubmitting ? "Memproses..." : "Submit"}
-                </Button>
-              </div>
-            </form>
-          </div>
+              </Button>
+            </div>
+          </form>
         )}
+
+        <p className="mt-5 text-center text-xs text-slate-500">
+          Sudah punya akun?{" "}
+          <Link
+            href="/sign-in"
+            className="font-semibold text-teal-700 hover:underline"
+          >
+            Masuk di sini
+          </Link>
+        </p>
       </div>
     </div>
   );
