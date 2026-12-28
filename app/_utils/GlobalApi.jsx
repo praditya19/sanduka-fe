@@ -106,6 +106,36 @@ const login = async (loginData) => {
   }
 };
 
+// Reset password via email: sistem menerbitkan token password sementara
+// (huruf+angka+simbol) dan mengirimnya ke email akun.
+const resetPassword = async (email) => {
+  const response = await axiosClient.post("/api/auth/reset-password", { email });
+  return response.data;
+};
+
+// Ganti password memakai token link (token) atau token sementara dari email (temporaryPassword).
+const confirmResetPassword = async (data) => {
+  const response = await axiosClient.post("/api/auth/reset-password/confirm", data);
+  return response.data;
+};
+
+// Reset oleh admin/superadmin (wajib Bearer admin): token sementara dikirim ke email akun.
+const adminResetPassword = async (identifier) => {
+  const response = await axiosClient.post(
+    `/api/auth/admin/reset-password?identifier=${encodeURIComponent(identifier)}`
+  );
+  return response.data;
+};
+
+// Buka kunci akun yang belum wajib-reset (admin/superadmin). Akun must-reset
+// harus lewat adminResetPassword, bukan unlock biasa.
+const unlockUser = async (identifier) => {
+  const response = await axiosClient.post(
+    `/api/auth/unlock-user?identifier=${encodeURIComponent(identifier)}`
+  );
+  return response.data;
+};
+
 // General
 const getCabang = async () => {
   const res = await axiosClient.get("/api/daftarCabang");
@@ -4731,6 +4761,10 @@ export default {
   registerUser,
   loginAdmin,
   login,
+  resetPassword,
+  confirmResetPassword,
+  adminResetPassword,
+  unlockUser,
   getAllAnggota,
   updateAkunUser,
   getUnverifiedUsers,
