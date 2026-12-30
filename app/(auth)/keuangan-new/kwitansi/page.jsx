@@ -1,16 +1,35 @@
 "use client";
 import React, { useState, useEffect } from "react";
-import HeaderMenu from "@/app/_components/HeaderMenu";
+import { useRouter } from "next/navigation";
+import HeaderHome from "@/app/_components/HeaderHome";
 import HeaderMobile from "@/app/_components/HeaderMobile";
 import Sidebar from "@/app/_components/Sidebar";
+import { useAuth } from "@/app/AuthContext";
+import { Toaster } from "react-hot-toast";
 import KwitansiForm from "./sections/KwitansiForm";
 
 export default function KwitansiPage() {
+  const [isMobile, setIsMobile] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const { token } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!token) {
+      router.push("/sign-in");
+    }
+  }, [token, router]);
 
   useEffect(() => {
     const sidebarState = localStorage.getItem("isSidebarOpen") === "true";
     setIsSidebarOpen(sidebarState);
+
+    const handleResize = () => {
+      setIsMobile(window.innerWidth <= 768);
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   const toggleSidebar = () => {
@@ -20,15 +39,28 @@ export default function KwitansiPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row overflow-hidden">
-      <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
-      
-      <div className={`flex-1 transition-all duration-300 ${isSidebarOpen ? "md:ml-64" : "ml-0"}`}>
-        <HeaderMenu toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
-        <HeaderMobile toggleSidebar={toggleSidebar} />
+    <div className="min-h-screen flex flex-col bg-slate-50/70 text-slate-800 pt-14">
+      <Toaster position="top-right" />
+      {isMobile ? (
+        <HeaderMobile showBack={false} />
+      ) : (
+        <HeaderHome showBack={false} />
+      )}
 
-        <main className="p-4 md:p-8 mt-24 md:mt-20">
-          <KwitansiForm />
+      <div className="flex-1">
+        <Sidebar
+          isSidebarOpen={isSidebarOpen}
+          toggleSidebar={toggleSidebar}
+        />
+
+        <main
+          className={`transition-all duration-300 ease-in-out ${
+            isSidebarOpen ? "ml-64" : "ml-0"
+          }`}
+        >
+          <div className="px-4 sm:px-6 lg:px-8 mx-auto max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1536px] py-6 md:py-8">
+            <KwitansiForm />
+          </div>
         </main>
       </div>
     </div>
