@@ -2001,6 +2001,16 @@ const getNominalAggregatedData = async (
   }
 };
 
+const syncAllDaspen = async () => {
+  try {
+    const response = await axiosClient.post("/api/files/sync-all-daspen");
+    return response.data;
+  } catch (error) {
+    console.error("Error sinkronisasi daspen:", error);
+    throw error;
+  }
+};
+
 const uploadSinkronBank = async (formData) => {
   try {
     const response = await axiosClient.post(
@@ -3386,6 +3396,7 @@ const postPemasukanSanduka = async ({
   cabang,
   nominal,
   keterangan,
+  penginput,
 }) => {
   try {
     const data = {
@@ -3397,6 +3408,7 @@ const postPemasukanSanduka = async ({
       cabang,
       nominal,
       keterangan,
+      penginput,
     };
 
     const response = await axiosClient.post("/api/pemasukan-sanduka", data, {
@@ -5087,6 +5099,7 @@ export default {
   putIuranAnggota,
   deletePengaduan,
   postIuranAnggota,
+  syncAllDaspen,
   uploadSinkronBank,
   getTransaksiBankBalancing,
   getBalancingSummaryPerCabang,

@@ -87,6 +87,14 @@ const menuGroups = [
         roles: STAFF,
       },
       {
+        label: "Sinkronisasi Daspen",
+        href: "/sinkron-daspen",
+        icon: faSyncAlt,
+        color: "text-violet-600",
+        keywords: "sinkron daspen online sanduka kategori nominal sumbangan",
+        roles: STAFF,
+      },
+      {
         label: "Rekap Meninggal",
         href: "/rekap-meninggal",
         icon: faFileInvoice,
