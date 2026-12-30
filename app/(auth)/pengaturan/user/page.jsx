@@ -410,11 +410,47 @@ const Page = () => {
     setEditUserData({
       id: item.id,
       nama: item.namaLengkap || "",
+      email: item.email || "",
+      npaPgri: item.npaPgri || "",
+      mustResetPassword: !!item.mustResetPassword,
+      mustChangePassword: !!item.mustChangePassword,
       passwordLama: "",
       passwordBaru: "",
     });
     setEditUserError("");
     setIsEditUserPopupVisible(true);
+  };
+
+  // Reset password oleh admin/superadmin: sistem membuat token password sementara
+  // (huruf+angka+simbol) dan mengirimnya ke email akun; pengguna wajib menggantinya
+  // saat login berikutnya. Khususnya untuk akun terkunci 5x gagal (mustResetPassword).
+  const [resettingAdminPassword, setResettingAdminPassword] = useState(false);
+  const handleAdminResetPassword = async () => {
+    const identifier = editUserData.email || editUserData.npaPgri;
+    if (!identifier) {
+      setEditUserError("Email/NPA user tidak tersedia untuk reset password.");
+      return;
+    }
+    if (!window.confirm("Reset password akun ini? Token password sementara akan dikirim ke email pengguna dan akun yang terkunci akan terbuka dengan token tersebut.")) {
+      return;
+    }
+    setResettingAdminPassword(true);
+    setEditUserError("");
+    try {
+      await GlobalApi.adminResetPassword(identifier);
+      setNotification({
+        type: "success",
+        message: "Token password sementara telah dikirim ke email pengguna.",
+      });
+      setIsEditUserPopupVisible(false);
+      fetchUserList(userPage, userEntries, userCabang, userUnitKerja, userSearch);
+    } catch (error) {
+      const msg =
+        error?.response?.data?.message || error?.message || "Gagal me-reset password!";
+      setEditUserError(msg);
+    } finally {
+      setResettingAdminPassword(false);
+    }
   };
 
   const handleSaveEditUser = async (e) => {
@@ -2277,6 +2313,29 @@ const Page = () => {
                 </Button>
               </div>
             </form>
+            <div className="mt-5 border-t pt-4">
+              {(editUserData.mustResetPassword || editUserData.mustChangePassword) && (
+                <p className="text-amber-600 text-sm mb-3">
+                  {editUserData.mustResetPassword
+                    ? "Akun ini terkunci (5x gagal) dan wajib reset password."
+                    : "Akun ini sedang memakai token password sementara dan wajib mengganti password."}
+                </p>
+              )}
+              <Button
+                type="button"
+                onClick={handleAdminResetPassword}
+                disabled={resettingAdminPassword}
+                className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded w-full"
+              >
+                {resettingAdminPassword
+                  ? "Mengirim token ke email..."
+                  : "Reset Password Pengguna (Kirim Token ke Email)"}
+              </Button>
+              <p className="text-gray-500 text-xs mt-2">
+                Khusus Admin/Superadmin. Sistem membuat token password sementara
+                (huruf+angka+simbol) dan mengirimnya ke email pengguna.
+              </p>
+            </div>
           </div>
         </div>
       )}

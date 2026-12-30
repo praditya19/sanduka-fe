@@ -100,12 +100,15 @@ function SignIn() {
   const [isVerified, setIsVerified] = useState(false);
   const [notification, setNotification] = useState(null);
   const [isServerDown, setIsServerDown] = useState(false);
+  const [recaptchaToken, setRecaptchaToken] = useState("");
+  const [isLocked, setIsLocked] = useState(false);
   const router = useRouter();
   const { setToken, setUserId } = useAuth();
 
   const onSignIn = async () => {
     setLoader(true);
     setError("");
+    setIsLocked(false);
     try {
       if (!email || !password) {
         throw new Error("NPA/Email dan Tanggal Lahir/Password wajib diisi.");
@@ -122,6 +125,7 @@ function SignIn() {
         const loginData = {
           npaPgri: email,
           tanggalLahir: password,
+          recaptchaToken,
         };
         response = await GlobalApi.login(loginData);
       } else {
@@ -129,8 +133,23 @@ function SignIn() {
           throw new Error("Password harus minimal 6 karakter.");
         }
 
-        const loginData = { email, password };
+        const loginData = { email, password, recaptchaToken };
         response = await GlobalApi.loginAdmin(loginData);
+      }
+
+      // Login berhasil dengan token password sementara dari sistem:
+      // jangan masuk ke dashboard - paksa ganti password terlebih dahulu.
+      if (response.mustChangePassword) {
+        sessionStorage.setItem("pendingResetEmail", response.email || email);
+        setNotification({
+          type: "success",
+          message:
+            "Anda login dengan token password sementara. Demi keamanan, silakan ganti password Anda terlebih dahulu.",
+        });
+        setTimeout(() => {
+          router.push("/change-password");
+        }, 1500);
+        return;
       }
 
       setToken(response.token);
@@ -168,11 +187,18 @@ function SignIn() {
         return;
       }
 
+      const status = error.statusCode || error.response?.status;
+      const msg = error.message || "";
+      if (status === 423 || /terkunci|wajib reset/i.test(msg)) {
+        setIsLocked(true);
+      }
       setNotification({
         type: "error",
-        message: `Terjadi kesalahan saat login: ${
-          error.message || "Periksa kredensial Anda dan coba lagi"
-        }`,
+        message: isLocked || status === 423 || /terkunci|wajib reset/i.test(msg)
+          ? msg
+          : `Terjadi kesalahan saat login: ${
+              msg || "Periksa kredensial Anda dan coba lagi"
+            }`,
       });
     } finally {
       setLoader(false);
@@ -181,6 +207,7 @@ function SignIn() {
 
   function onChange(value) {
     setIsVerified(!!value);
+    setRecaptchaToken(value || "");
   }
 
   const isNumericInput = /^[0-9]+$/.test(email);
@@ -235,6 +262,7 @@ function SignIn() {
               </Label>
               <Input
                 id="email"
+                autoComplete="username"
                 placeholder="user@example.com atau 3320"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -248,6 +276,7 @@ function SignIn() {
               </Label>
               <Input
                 id="password"
+                autoComplete={isNumericInput ? "off" : "current-password"}
                 placeholder={isNumericInput ? "01011982" : "********"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -287,6 +316,23 @@ function SignIn() {
           >
             {loader ? <LoaderIcon className="animate-spin mr-2" /> : "Masuk"}
           </Button>
+
+          {isLocked && (
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 text-center">
+              Akun terkunci karena 5x percobaan gagal. Reset password melalui email terdaftar
+              atau hubungi admin/superadmin cabang Anda.
+            </div>
+          )}
+
+          <p className="mt-4 text-xs text-center text-slate-600">
+            Lupa password / akun terkunci?
+            <Link
+              href={`/reset-password${email && email.includes("@") ? `?email=${encodeURIComponent(email)}` : ""}`}
+              className="text-teal-700 font-semibold ml-1 hover:underline"
+            >
+              Reset via Email
+            </Link>
+          </p>
 
           <p className="mt-5 text-xs text-center text-slate-600">
             Belum teregistrasi?
