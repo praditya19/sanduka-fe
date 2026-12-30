@@ -146,7 +146,7 @@ const Page = () => {
   const [selectedBulan, setSelectedBulan] = useState("");
   const [cabangList, setCabangList] = useState([]);
   const [selectedYear, setSelectedYear] = useState("");
-  const [filterStatus, setFilterStatus] = useState("Terima");
+  const [filterStatus, setFilterStatus] = useState("Semua");
   const [selectedCabang, setSelectedCabang] = useState("");
   const [filterText, setFilterText] = useState("");
   const [showFilterInput, setShowFilterInput] = useState(false);
@@ -193,7 +193,11 @@ const Page = () => {
     const fetchDataBelum = async () => {
       setIsLoading(true);
       try {
-        const response = await GlobalApi.getRekapLaporBelom();
+        const response = await GlobalApi.getRekapLaporBelom(
+          selectedBulan,
+          selectedYear,
+          selectedCabang,
+        );
         setDataLaporBelum(sortByDateDescending(response || []));
       } catch (error) {
         console.error("Error fetching data lapor belum:", error);
@@ -202,7 +206,7 @@ const Page = () => {
       }
     };
     fetchDataBelum();
-  }, []);
+  }, [selectedBulan, selectedYear, selectedCabang]);
 
   useEffect(() => {
     const fetchCabangData = async () => {

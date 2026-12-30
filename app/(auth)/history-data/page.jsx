@@ -490,6 +490,9 @@ const Page = () => {
   const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState(null);
+  const [historyToDelete, setHistoryToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
   const router = useRouter();
   const { token } = useAuth();
   const [cabangOptions, setCabangOptions] = useState([]);
@@ -671,6 +674,7 @@ const Page = () => {
     searchQuery,
     currentPage,
     itemsPerPage,
+    refreshTick,
   ]);
 
   // Filter lokal untuk USER
@@ -726,6 +730,7 @@ const Page = () => {
   const rangeEnd = Math.min(startIndex + currentItems.length, totalItems);
 
   const isAdmin = role === "ADMIN";
+  const isSuperAdmin = role === "SUPERADMIN" || role === "SUPER_ADMIN";
   const hasActiveFilters =
     searchInput.trim() !== "" ||
     selectedMonth !== "" ||
@@ -765,6 +770,30 @@ const Page = () => {
   const handleEdit = (item) => {
     sessionStorage.setItem("npaDetailHistory", item.npa);
     router.push(`/history-data/detail`);
+  };
+
+  const handleDeleteClick = (item) => {
+    if (!isSuperAdmin) return;
+    if (item?.id == null) {
+      window.alert("ID riwayat tidak tersedia, data tidak dapat dihapus.");
+      return;
+    }
+    setHistoryToDelete(item);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!historyToDelete?.id || deleting) return;
+    setDeleting(true);
+    try {
+      await GlobalApi.deleteHistoryById(historyToDelete.id);
+      setHistoryToDelete(null);
+      setRefreshTick((t) => t + 1);
+    } catch (error) {
+      console.error("Error deleting history data:", error);
+      window.alert("Gagal menghapus data riwayat. Silakan coba lagi.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const toggleSidebar = () => {
@@ -1144,13 +1173,26 @@ const Page = () => {
                                 )}
                               </td>
                               <td className="whitespace-nowrap px-3 py-4 text-center md:px-4">
-                                <button
-                                  type="button"
-                                  onClick={() => handleEdit(item)}
-                                  className="inline-flex items-center justify-center rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-teal-600/20 transition hover:bg-teal-700 active:scale-95"
-                                >
-                                  Detail
-                                </button>
+                                <div className="inline-flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => handleEdit(item)}
+                                    className="inline-flex items-center justify-center rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-teal-600/20 transition hover:bg-teal-700 active:scale-95"
+                                  >
+                                    Detail
+                                  </button>
+                                  {isSuperAdmin && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteClick(item)}
+                                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-rose-600/20 transition hover:bg-rose-700 active:scale-95"
+                                      title="Hapus data riwayat ini"
+                                    >
+                                      <FaTrashAlt className="text-[11px]" />
+                                      Hapus
+                                    </button>
+                                  )}
+                                </div>
                               </td>
                             </tr>
                           );
@@ -1237,13 +1279,26 @@ const Page = () => {
                               <span className="text-[11px] font-semibold text-slate-400">
                                 #{startIndex + index + 1}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => handleEdit(item)}
-                                className="inline-flex items-center justify-center rounded-lg bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-teal-600/20 transition hover:bg-teal-700 active:scale-95"
-                              >
-                                Detail Riwayat
-                              </button>
+                              <div className="inline-flex items-center gap-2">
+                                {isSuperAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteClick(item)}
+                                    className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-rose-600/20 transition hover:bg-rose-700 active:scale-95"
+                                    title="Hapus data riwayat ini"
+                                  >
+                                    <FaTrashAlt className="text-[11px]" />
+                                    Hapus
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleEdit(item)}
+                                  className="inline-flex items-center justify-center rounded-lg bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-teal-600/20 transition hover:bg-teal-700 active:scale-95"
+                                >
+                                  Detail Riwayat
+                                </button>
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -1262,6 +1317,63 @@ const Page = () => {
           </div>
         </main>
       </div>
+
+      {isSuperAdmin && historyToDelete && (
+        <div
+          className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/60 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => {
+            if (!deleting) setHistoryToDelete(null);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi hapus data riwayat"
+        >
+          <div
+            className="w-full max-w-md rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+              <FaTrashAlt className="text-lg" />
+            </div>
+            <h3 className="mt-3 text-center text-base font-extrabold text-slate-900">
+              Hapus Data Riwayat?
+            </h3>
+            <p className="mt-2 text-center text-sm leading-relaxed text-slate-600">
+              Data history{" "}
+              <strong className="text-slate-900">
+                {historyToDelete.nama || "-"}
+              </strong>{" "}
+              (NPA {historyToDelete.npa || "-"}) tanggal{" "}
+              {formatTanggal(historyToDelete.tanggal)} akan dihapus secara
+              permanen dan tidak dapat dikembalikan.
+            </p>
+            {(historyToDelete.uraian || historyToDelete.keterangan) && (
+              <p className="mt-2 line-clamp-2 text-center text-xs text-slate-400">
+                {historyToDelete.uraian || historyToDelete.keterangan}
+              </p>
+            )}
+            <div className="mt-5 flex gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setHistoryToDelete(null)}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleConfirmDelete}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm shadow-rose-600/25 transition hover:bg-rose-700 active:scale-95 disabled:opacity-60"
+              >
+                <FaTrashAlt className="text-[11px]" />
+                {deleting ? "Menghapus..." : "Ya, Hapus"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

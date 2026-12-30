@@ -1793,10 +1793,15 @@ const getRekapLaporDiterima = async (bulan, tahun, cabang) => {
   }
 };
 
-const getRekapLaporBelom = async () => {
+const getRekapLaporBelom = async (bulan, tahun, cabang) => {
   try {
+    const params = {};
+    if (bulan) params.bulan = bulan;
+    if (tahun) params.tahun = tahun;
+    if (cabang) params.cabang = cabang;
     const response = await axiosClient.get(
       "/api/rekap-lapor-sanduka/belom-diterima",
+      { params },
     );
     return response.data;
   } catch (error) {

@@ -168,17 +168,43 @@ const HeaderHome = ({ showBack = true }) => {
     return () => clearInterval(intervalId);
   }, []);
 
+
+  useEffect(() => {
+    const fetchVerifikasiCount = async () => {
+      const r = sessionStorage.getItem("role");
+      const c = sessionStorage.getItem("cabang") || "";
+      let total = 0;
+      try {
+        if (r === "ADMIN" && c) {
+          const res = await GlobalApi.getUnverifiedUsersCountByCabang(c);
+          const map = res?.data || {};
+          total += Object.values(map).reduce((acc, v) => acc + Number(v || 0), 0);
+        } else {
+          const res = await GlobalApi.getUnverifiedUsersCountSuperAdmin();
+          total += Number(res?.unverifiedCount || 0);
+        }
+      } catch (e) {
+        console.warn("Gagal memuat jumlah verifikasi anggota baru:", e);
+      }
+      try {
+        const res2 = await GlobalApi.getPendingMutasiCount(r === "ADMIN" ? c : "");
+        total += Number(res2?.pending || 0);
+      } catch (e) {
+        console.warn("Gagal memuat jumlah verifikasi mutasi:", e);
+      }
+      setEmailCount(total);
+    };
+    fetchVerifikasiCount();
+    const iv = setInterval(fetchVerifikasiCount, 60000);
+    return () => clearInterval(iv);
+  }, []);
+
   useEffect(() => {
     fetchUserData();
 
     if (isMuted) {
       return;
     }
-    const storedStatusSegeraCount = sessionStorage.getItem("statusSegera");
-    if (storedStatusSegeraCount) {
-      setEmailCount(parseInt(storedStatusSegeraCount));
-    }
-
     if (
       notificationCount > previousNotificationCount &&
       !isNotificationSoundPlaying
@@ -254,8 +280,8 @@ const HeaderHome = ({ showBack = true }) => {
                   >
                     <button
                       className="relative p-2 rounded-xl text-teal-100 hover:text-white hover:bg-white/10 transition cursor-pointer"
-                      onClick={() => (window.location.href = "/pensiun")}
-                      title="Pensiun"
+                      onClick={() => router.push("/verifikasi-anggota-mutasi")}
+                      title="Verifikasi Anggota & Mutasi"
                     >
                       <FontAwesomeIcon
                         icon={faEnvelope}

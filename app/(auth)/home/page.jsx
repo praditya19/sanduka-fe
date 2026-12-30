@@ -37,6 +37,7 @@ import {
   faNewspaper,
   faPenNib,
   faEarth,
+  faEnvelope,
   faBuildingColumns,
   faCopy,
   faSearch,
@@ -135,6 +136,30 @@ const formatWaktuWib = (date) => {
   };
 };
 
+
+// Jam WIB terisolasi: tick 1 detik hanya me-render komponen kecil ini,
+// tidak lagi me-render ulang seluruh halaman /home (yang membuat popup
+// event & popup anggota meninggal berkedip/ter-reset setiap detik).
+const WaktuWibClock = () => {
+  const [waktuWib, setWaktuWib] = useState(null);
+  useEffect(() => {
+    const updateWaktu = () => setWaktuWib(formatWaktuWib(new Date()));
+    updateWaktu();
+    const timer = setInterval(updateWaktu, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return (
+    <>
+      <p className="mt-0.5 text-xs sm:text-sm md:text-base font-extrabold tracking-tight text-white">
+        {waktuWib ? `${waktuWib.hari}, ${waktuWib.tanggal}` : "Memuat tanggal..."}
+      </p>
+      <p className="mt-0.5 text-[11px] sm:text-xs font-semibold text-teal-100/90 tabular-nums">
+        {waktuWib ? `Pukul ${waktuWib.jam} WIB` : "Memuat jam..."}
+      </p>
+    </>
+  );
+};
+
 const MapComponent = dynamic(
   () => import("../../_components/MapComponent.jsx"),
   {
@@ -224,18 +249,11 @@ export default function IconGrid() {
   const [jumlahSantunan, setJumlahSantunan] = useState(0);
   const [fotoBase64, setFotoBase64] = useState(null);
   const [popupVisible, setPopupVisible] = useState(false);
+  const [selectedDeceased, setSelectedDeceased] = useState(null);
   const profileImageUrl = "/profile.png";
   const [notification, setNotification] = useState(null);
   const [newPengaduanCount, setNewPengaduanCount] = useState(0);
   const [totalNominal, setTotalNominal] = useState(0);
-  const [waktuWib, setWaktuWib] = useState(null);
-
-  useEffect(() => {
-    const updateWaktu = () => setWaktuWib(formatWaktuWib(new Date()));
-    updateWaktu();
-    const timer = setInterval(updateWaktu, 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Superapp search & category filter state
   const [searchMenuQuery, setSearchMenuQuery] = useState("");
@@ -536,75 +554,111 @@ export default function IconGrid() {
 
         const detailedData = await Promise.all(
           deceasedData.map(async (deceased, index) => {
+            const base = { ...deceased, foto: deceased.foto || null, originalIndex: index };
             try {
               const userResponse = await GlobalApi.searchUsersByName(
                 deceased.namaLengkap,
               );
-
+              const users = userResponse?.data?.users;
+              if (!Array.isArray(users) || users.length === 0) return base;
+              const normName = (v) => (v == null ? "" : String(v).trim().toLowerCase());
+              // KRITIS: cocokkan berdasarkan id/NPA baris yang meninggal itu sendiri.
+              // Nama bisa duplikat (mis. ada 2x "KUSMIYATI") - jangan ambil hasil pertama.
+              const userData =
+                users.find(
+                  (u) => deceased.id != null && String(u.id) === String(deceased.id),
+                ) ||
+                users.find(
+                  (u) =>
+                    deceased.npaPgri &&
+                    u.npaPgri &&
+                    String(u.npaPgri).trim() === String(deceased.npaPgri).trim(),
+                ) ||
+                users.find(
+                  (u) =>
+                    normName(u.namaLengkap) === normName(deceased.namaLengkap) &&
+                    u.waktuMeninggalTerlapor,
+                ) ||
+                (users.length === 1 ? users[0] : null);
+              if (!userData) return base;
               let decodedFoto = null;
-
-              if (
-                userResponse?.data?.users &&
-                userResponse.data.users.length > 0
-              ) {
-                const userData =
-                  userResponse.data.users.find(
-                    (user) =>
-                      user.namaLengkap?.toLowerCase() ===
-                      deceased.namaLengkap?.toLowerCase(),
-                  ) || userResponse.data.users[0];
-
-                if (userData.foto) {
-                  try {
-                    decodedFoto = normalizeFotoBase64(userData.foto);
-                  } catch (error) {
-                    console.error("Error decoding Base64 foto:", error);
-                  }
+              if (userData.foto) {
+                try {
+                  decodedFoto = normalizeFotoBase64(userData.foto);
+                } catch (error) {
+                  console.error("Error decoding Base64 foto:", error);
                 }
-
-                return {
-                  ...deceased,
-                  waktuMeninggalTerlapor:
-                    userData.waktuMeninggalTerlapor ||
-                    deceased.waktuMeninggalTerlapor,
-                  npaPgri: userData.npaPgri || deceased.npaPgri,
-                  tempatLahir: userData.tempatLahir || deceased.tempatLahir,
-                  tanggalLahir: userData.tanggalLahir || deceased.tanggalLahir,
-                  jabatan: userData.jabatan || deceased.jabatan,
-                  unitKerja: userData.unitKerja || deceased.unitKerja,
-                  cabang: userData.cabang || deceased.cabang,
-                  alamat: userData.alamat || deceased.alamat,
-                  tanggalPelaporan:
-                    userData.tanggalPelaporan || deceased.tanggalPelaporan,
-                  keteranganTerlapor:
-                    userData.keteranganTerlapor || deceased.keteranganTerlapor,
-                  jamLapor: userData.jamLapor || deceased.jamLapor,
-                  namaPelapor: userData.namaPelapor || deceased.namaPelapor,
-                  nomorHpPelapor:
-                    userData.nomorHpPelapor || deceased.nomorHpPelapor,
-                  agama: userData.agama || deceased.agama || null,
-                  foto: decodedFoto || null,
-                  originalIndex: index,
-                };
               }
               return {
-                ...deceased,
-                foto: null,
-                originalIndex: index,
+                ...base,
+                waktuMeninggalTerlapor:
+                  deceased.waktuMeninggalTerlapor || userData.waktuMeninggalTerlapor,
+                npaPgri: deceased.npaPgri || userData.npaPgri,
+                tempatLahir: deceased.tempatLahir || userData.tempatLahir,
+                tanggalLahir: deceased.tanggalLahir || userData.tanggalLahir,
+                jabatan: deceased.jabatan || userData.jabatan,
+                unitKerja: deceased.unitKerja || userData.unitKerja,
+                cabang: deceased.cabang || userData.cabang,
+                alamat: deceased.alamat || userData.alamat,
+                tanggalPelaporan:
+                  deceased.tanggalPelaporan || userData.tanggalPelaporan,
+                keteranganTerlapor:
+                  deceased.keteranganTerlapor || userData.keteranganTerlapor,
+                jamLapor: deceased.jamLapor || userData.jamLapor,
+                namaPelapor: deceased.namaPelapor || userData.namaPelapor,
+                nomorHpPelapor: deceased.nomorHpPelapor || userData.nomorHpPelapor,
+                agama: deceased.agama || userData.agama || null,
+                tanggalSantunanTerlapor:
+                  deceased.tanggalSantunanTerlapor ||
+                  userData.tanggalSantunanTerlapor ||
+                  null,
+                foto: decodedFoto || deceased.foto || null,
               };
             } catch (error) {
               console.error(
                 `Error fetching details for ${deceased.namaLengkap}:`,
                 error,
               );
-              return {
-                ...deceased,
-                foto: null,
-                originalIndex: index,
-              };
+              return base;
             }
           }),
         );
+
+        // Cross-check badge santunan dari data Rekap Meninggal (sudah diterima)
+        try {
+          const rekapDiterima = await GlobalApi.getRekapLaporDiterima();
+          if (Array.isArray(rekapDiterima) && rekapDiterima.length > 0) {
+            const byName = new Map();
+            rekapDiterima.forEach((item) => {
+              const firstName = String(item.Data_Meninggal || "")
+                .split("\n")[0]
+                .trim()
+                .toLowerCase();
+              if (firstName && item.Nama_Penerima) byName.set(firstName, item);
+            });
+            detailedData.forEach((item) => {
+              if (item.santunanDiberikan) return;
+              const hit = byName.get(
+                String(item.namaLengkap || "").trim().toLowerCase(),
+              );
+              if (hit) {
+                item.santunanDiberikan = true;
+                item.namaPenerimaSantunan =
+                  hit.Nama_Penerima || item.namaPenerimaSantunan || null;
+                item.nominalSantunan =
+                  hit.Nominal ?? item.nominalSantunan ?? null;
+                item.tanggalSantunanDiberikan =
+                  hit.tanggalTransaksi ||
+                  hit.Tanggal_Transaksi ||
+                  item.tanggalSantunanDiberikan ||
+                  item.tanggalSantunanTerlapor ||
+                  null;
+              }
+            });
+          }
+        } catch (e) {
+          console.error("Error cross-check rekap meninggal:", e);
+        }
 
         setAnggotaMeninggal(detailedData);
       } catch (error) {
@@ -720,13 +774,48 @@ export default function IconGrid() {
     }
   };
 
-  const formatDate = (dateArray) => {
-    if (Array.isArray(dateArray) && dateArray.length === 3) {
-      return `${String(dateArray[2]).padStart(2, "0")}-${String(
-        dateArray[1],
-      ).padStart(2, "0")}-${dateArray[0]}`;
+  const parseDateParts = (value) => {
+    if (Array.isArray(value) && value.length >= 3) {
+      const [y, m, d] = value;
+      if (y && m && d) return [Number(y), Number(m), Number(d)];
+      return null;
     }
-    return "Tanggal tidak valid";
+    if (typeof value === "string") {
+      const m = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+      const parsed = new Date(value);
+      if (!isNaN(parsed.getTime())) {
+        return [parsed.getFullYear(), parsed.getMonth() + 1, parsed.getDate()];
+      }
+      return null;
+    }
+    if (value instanceof Date && !isNaN(value.getTime())) {
+      return [value.getFullYear(), value.getMonth() + 1, value.getDate()];
+    }
+    return null;
+  };
+
+  const formatDate = (dateArray) => {
+    const parts = parseDateParts(dateArray);
+    if (!parts) return "Tanggal tidak valid";
+    return `${String(parts[2]).padStart(2, "0")}-${String(parts[1]).padStart(2, "0")}-${parts[0]}`;
+  };
+
+  const NAMA_BULAN_ID = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+  ];
+
+  const formatDateLong = (value) => {
+    const parts = parseDateParts(value);
+    if (!parts || !NAMA_BULAN_ID[parts[1] - 1]) return "-";
+    return `${parts[2]} ${NAMA_BULAN_ID[parts[1] - 1]} ${parts[0]}`;
+  };
+
+  const formatDateOrDash = (value) => {
+    const parts = parseDateParts(value);
+    if (!parts) return "-";
+    return formatDate(value);
   };
 
   const handleNext = () => {
@@ -883,14 +972,51 @@ export default function IconGrid() {
     }
   };
 
-  const MobileDeceasedScroll = ({ sortedData, formatDate }) => {
+  const renderSantunanBadge = (d, inPopup = false) => {
+    if (d?.santunanDiberikan) {
+      const tgl = formatDateLong(
+        d.tanggalSantunanDiberikan || d.tanggalSantunanTerlapor,
+      );
+      return (
+        <span
+          className={`inline-block ${inPopup ? "mt-2" : "mt-1.5"} px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/25 text-emerald-100 border border-emerald-300/40`}
+        >
+          {"\u2713"} Santunan Sudah Diberikan{tgl !== "-" ? ` | ${tgl}` : ""}
+        </span>
+      );
+    }
+    if (!inPopup) return null;
     return (
-      <div className="w-full overflow-x-auto pb-4 mb-4">
-        <div className="flex space-x-4 px-1 min-w-min">
+      <span className="inline-block mt-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/25 text-amber-100 border border-amber-300/40">
+        Santunan Belum Diberikan
+      </span>
+    );
+  };
+
+  const MobileDeceasedScroll = ({ sortedData, formatDate }) => {
+    if (!sortedData || sortedData.length === 0) {
+      return (
+        <p className="text-center text-xs text-slate-400 py-6">
+          Belum ada laporan meninggal bulan ini.
+        </p>
+      );
+    }
+    return (
+      <div className="w-full pb-2">
+        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-3 sm:gap-4">
           {sortedData.map((currentData, index) => (
             <div
               key={index}
-              className="flex-shrink-0 w-72 bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col justify-between"
+              role="button"
+              tabIndex={0}
+              onClick={() => setSelectedDeceased(currentData)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedDeceased(currentData);
+                }
+              }}
+              className="w-full cursor-pointer bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden flex flex-col justify-between transition hover:shadow-md active:scale-[0.99]"
             >
               <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 p-4 text-center text-white relative">
                 <div className="mx-auto w-16 h-16 rounded-2xl overflow-hidden border-2 border-white/30 shadow-md mb-2.5 bg-slate-800 flex items-center justify-center">
@@ -907,17 +1033,19 @@ export default function IconGrid() {
                     unoptimized={true}
                   />
                 </div>
-                <h2 className="text-sm font-bold text-white truncate">
+                <h2 className="text-sm font-bold text-white break-words leading-snug">
                   {currentData.namaLengkap}
                 </h2>
                 <p className="text-[11px] text-teal-200 mt-0.5">
                   Wafat: {formatDate(currentData.waktuMeninggalTerlapor)}
                 </p>
+                <p className="mt-1 text-[10px] font-semibold text-teal-100/80">Ketuk untuk detail</p>
                 {getMemberAge(currentData) && (
                   <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/30">
                     Usia: {getMemberAge(currentData)}
                   </span>
                 )}
+                {renderSantunanBadge(currentData)}
               </div>
 
               <div className="p-4 flex-1 flex flex-col justify-between text-xs text-slate-600 space-y-2">
@@ -943,6 +1071,9 @@ export default function IconGrid() {
                     PELAPOR
                   </span>
                   <p className="font-semibold text-slate-800 text-[11px]">
+                  <p className="text-[11px] text-slate-500">
+                    Tanggal Lapor: {formatDateOrDash(currentData.tanggalPelaporan)}
+                  </p>
                     {currentData.namaPelapor || "N/A"}
                   </p>
                   {currentData.nomorHpPelapor && (
@@ -957,6 +1088,159 @@ export default function IconGrid() {
               </div>
             </div>
           ))}
+        </div>
+      </div>
+    );
+  };
+
+
+
+  const DeceasedDetailPopup = () => {
+    useEffect(() => {
+      if (!selectedDeceased) return undefined;
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      const onKey = (e) => {
+        if (e.key === "Escape") setSelectedDeceased(null);
+      };
+      window.addEventListener("keydown", onKey);
+      return () => {
+        document.body.style.overflow = prevOverflow;
+        window.removeEventListener("keydown", onKey);
+      };
+    }, [selectedDeceased]);
+
+    if (!selectedDeceased) return null;
+    const d = selectedDeceased;
+    const cleanCatatanPopup = (d.keteranganTerlapor || "")
+      .replace(/(?:data\s+)?di\s*ubah\s+oleh\s+sistem(?:\s*[\r\n]+)?/gi, "")
+      .replace(/(?:data\s+)?di\s*ubah\s+oleh\s+system(?:\s*[\r\n]+)?/gi, "")
+      .trim();
+    const showUnitPopup =
+      d.unitKerja &&
+      d.unitKerja.toLowerCase() !== "tidak ada" &&
+      d.unitKerja.toLowerCase() !== "null";
+    const jamLaporText = Array.isArray(d.jamLapor)
+      ? d.jamLapor.join(":")
+      : d.jamLapor || "";
+    const rowsPopup = [
+      ["NPA", d.npaPgri || "N/A"],
+      ["TTL", `${d.tempatLahir || "-"}, ${formatDate(d.tanggalLahir)}`],
+      ["Usia", getMemberAge(d) || "-"],
+      ["Jabatan", d.jabatan || "-"],
+      ...(showUnitPopup ? [["Unit Kerja", d.unitKerja]] : []),
+      ["Cabang", d.cabang || "-"],
+      ["Alamat", d.alamat || "-"],
+      ["Tanggal Wafat", formatDateLong(d.waktuMeninggalTerlapor)],
+      [
+        "Tanggal Lapor",
+        jamLaporText
+          ? `${formatDateLong(d.tanggalPelaporan)}, ${jamLaporText}`
+          : formatDateLong(d.tanggalPelaporan),
+      ],
+      ...(d.santunanDiberikan
+        ? [
+            ["Penerima Santunan", d.namaPenerimaSantunan || "-"],
+            [
+              "Nominal Santunan",
+              d.nominalSantunan
+                ? `Rp ${Number(d.nominalSantunan).toLocaleString("id-ID")}`
+                : "-",
+            ],
+            [
+              "Tanggal Santunan Diberikan",
+              formatDateLong(
+                d.tanggalSantunanDiberikan || d.tanggalSantunanTerlapor,
+              ),
+            ],
+          ]
+        : []),
+    ];
+    return (
+      <div
+        className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-sm p-0 sm:p-4"
+        onClick={() => setSelectedDeceased(null)}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Detail ${d.namaLengkap || "anggota meninggal"}`}
+      >
+        <div
+          className="relative w-full max-w-md max-h-[92vh] sm:max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedDeceased(null)}
+            className="absolute top-3 right-3 z-10 text-white/80 hover:text-white bg-black/20 hover:bg-black/40 rounded-full p-1 transition"
+            aria-label="Tutup detail"
+          >
+            <FaTimesCircle size={22} />
+          </button>
+          <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 p-5 text-center text-white">
+            <div className="mx-auto w-20 h-20 rounded-2xl overflow-hidden border-2 border-white/40 shadow-md mb-3 bg-slate-800 flex items-center justify-center ring-2 ring-white/10">
+              <Image
+                src={d.foto ? `data:image/jpeg;base64,${d.foto}` : profileImageUrl}
+                width={80}
+                height={80}
+                alt={`Foto ${d.namaLengkap || ""}`}
+                className="object-cover w-full h-full"
+                unoptimized={true}
+              />
+            </div>
+            <h2 className="text-base font-bold text-white break-words leading-snug">
+              {d.namaLengkap}
+            </h2>
+            <p className="text-[11px] text-teal-200/90 mt-1 font-medium">
+              Wafat: {formatDateLong(d.waktuMeninggalTerlapor)}
+            </p>
+            {getMemberAge(d) && (
+              <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/30">
+                Usia: {getMemberAge(d)}
+              </span>
+            )}
+            {renderSantunanBadge(d, true)}
+          </div>
+          <div className="p-5">
+            <dl className="text-sm text-slate-600 space-y-2.5">
+              {rowsPopup.map(([label, value]) => (
+                <div key={label} className="flex gap-3">
+                  <dt className="w-24 shrink-0 text-slate-400 font-semibold text-xs pt-0.5">{label}</dt>
+                  <dd className="flex-1 min-w-0 font-medium text-slate-800 break-words">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {cleanCatatanPopup && (
+              <div className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/60 rounded-xl p-3 mt-4">
+                <p className="font-semibold text-slate-700">Catatan:</p>
+                <p className="italic break-words">{cleanCatatanPopup}</p>
+              </div>
+            )}
+            <div className="bg-slate-50 border border-slate-200/60 rounded-xl p-3 mt-4">
+              <div className="flex items-center justify-center mb-1.5">
+                <span className="bg-teal-700 text-white text-[10px] font-bold py-0.5 px-2.5 rounded-full flex items-center gap-1">
+                  <FontAwesomeIcon icon={faBullhorn} className="text-[9px]" />
+                  PELAPOR
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 text-center">
+                <p>
+                  Tanggal Lapor: {formatDateLong(d.tanggalPelaporan)}
+                  {jamLaporText ? `, ${jamLaporText}` : ""}
+                </p>
+                <p className="font-bold text-slate-800 mt-0.5 break-words">
+                  {d.namaPelapor || "N/A"}
+                </p>
+                {d.nomorHpPelapor && (
+                  <a
+                    href={`tel:${d.nomorHpPelapor}`}
+                    className="text-teal-700 font-bold mt-0.5 inline-block hover:underline"
+                  >
+                    📞 {d.nomorHpPelapor}
+                  </a>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -1209,12 +1493,7 @@ export default function IconGrid() {
                     <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-teal-200/80">
                       Waktu Indonesia Barat
                     </p>
-                    <p className="mt-0.5 text-xs sm:text-sm md:text-base font-extrabold tracking-tight text-white">
-                      {waktuWib ? `${waktuWib.hari}, ${waktuWib.tanggal}` : "Memuat tanggal..."}
-                    </p>
-                    <p className="mt-0.5 text-[11px] sm:text-xs font-semibold text-teal-100/90 tabular-nums">
-                      {waktuWib ? `Pukul ${waktuWib.jam} WIB` : "Memuat jam..."}
-                    </p>
+                    <WaktuWibClock />
                   </div>
                   <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
                     <Link
@@ -1374,7 +1653,7 @@ export default function IconGrid() {
               </div>
 
               {/* Category Filter Tabs (Telecom style) */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-3 mb-5 scrollbar-none">
+              <div className="flex flex-wrap items-center gap-2 pb-1 mb-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {["SEMUA", "ANGGOTA", "KEUANGAN", "LAYANAN", "INFORMASI"].map((category) => (
                   <button
                     key={category}
@@ -1407,18 +1686,18 @@ export default function IconGrid() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+                <div className="grid grid-cols-4 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-2 sm:gap-3 lg:gap-4">
                   {filteredIcons.map((item, index) => (
                     <div
                       key={index}
                       onClick={(e) => handleMainMenuClick(e, index, item.href)}
-                      className="group relative bg-white hover:bg-slate-50 border border-slate-200/80 hover:border-teal-500/50 rounded-2xl p-4 flex flex-col items-center text-center justify-between cursor-pointer transition-all duration-200 hover:shadow-md hover:-translate-y-1 active:scale-95"
+                      className="group relative bg-white hover:bg-teal-50/70 rounded-2xl p-2.5 sm:p-4 flex flex-col items-center text-center justify-between cursor-pointer transition-all duration-200 hover:shadow-[0_0_18px_rgba(20,184,166,0.45),0_0_6px_rgba(20,184,166,0.35)] hover:-translate-y-1 active:scale-95"
                     >
                       {/* Squircle Icon Container */}
-                      <div className="w-13 h-13 rounded-2xl bg-slate-50 group-hover:bg-teal-50 border border-slate-200/60 group-hover:border-teal-200 flex items-center justify-center transition-all duration-200 shadow-2xs relative">
+                      <div className="w-11 h-11 sm:w-13 sm:h-13 rounded-2xl bg-slate-50 group-hover:bg-teal-100/70 flex items-center justify-center transition-all duration-200 group-hover:shadow-[0_0_14px_rgba(45,212,191,0.6)] relative">
                         <FontAwesomeIcon
                           icon={item.icon}
-                          className={`${item.color} text-xl transition-transform duration-200 group-hover:scale-115`}
+                          className={`${item.color} text-lg sm:text-xl transition-transform duration-200 group-hover:scale-115`}
                         />
                         {item.badge && (
                           <span className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center text-[10px] ring-2 ring-white animate-pulse">
@@ -1429,7 +1708,7 @@ export default function IconGrid() {
 
                       {/* Label & Subtitle */}
                       <div className="w-full mt-3">
-                        <span className="text-xs font-bold text-slate-800 group-hover:text-teal-900 transition-colors line-clamp-1 block">
+                        <span className="text-[10px] sm:text-xs font-bold text-slate-800 group-hover:text-teal-900 transition-colors line-clamp-2 block leading-tight">
                           {item.label}
                         </span>
                         {item.tag && (
@@ -1496,12 +1775,19 @@ export default function IconGrid() {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                   {sortedData &&
-                    sortedData
-                      .slice(currentIndex, currentIndex + itemsPerPage)
-                      .map((currentData, index) => (
+                    sortedData.map((currentData, index) => (
                         <div
                           key={index}
-                          className="border border-slate-200/80 rounded-2xl overflow-hidden transition-all duration-200 hover:shadow-md bg-white flex flex-col justify-between"
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setSelectedDeceased(currentData)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedDeceased(currentData);
+                            }
+                          }}
+                          className="border border-slate-200/80 rounded-2xl overflow-hidden transition-all duration-200 hover:shadow-md bg-white flex flex-col justify-between cursor-pointer active:scale-[0.99]"
                         >
                           <div className="bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 p-4 text-center text-white relative">
                             <div className="mx-auto w-20 h-20 rounded-2xl overflow-hidden border-2 border-white/40 shadow-md mb-3 bg-slate-800 flex items-center justify-center ring-2 ring-white/10">
@@ -1518,17 +1804,19 @@ export default function IconGrid() {
                                 unoptimized={true}
                               />
                             </div>
-                            <h2 className="text-sm font-bold text-white truncate tracking-tight">
+                            <h2 className="text-sm font-bold text-white break-words leading-snug tracking-tight">
                               {currentData.namaLengkap}
                             </h2>
                             <p className="text-[11px] text-teal-200/90 mt-1 font-medium">
                               Wafat: {formatDate(currentData.waktuMeninggalTerlapor)}
                             </p>
+                            <p className="mt-1 text-[10px] font-semibold text-teal-100/80">Klik untuk detail</p>
                             {getMemberAge(currentData) && (
                               <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-200 border border-teal-400/30">
                                 Usia: {getMemberAge(currentData)}
                               </span>
                             )}
+                            {renderSantunanBadge(currentData)}
                           </div>
 
                           <div className="p-4 flex-1 flex flex-col justify-between">
@@ -1688,9 +1976,78 @@ export default function IconGrid() {
               <DevTeamCard />
             </div>
           </div>
+
+          {/* ============================================================== */}
+          {/* SECTION: FOOTER KANTOR PGRI KABUPATEN JEPARA                   */}
+          {/* ============================================================== */}
+          <div className="px-4 sm:px-6 lg:px-8 mx-auto max-w-7xl xl:max-w-[1400px] 2xl:max-w-[1536px] mb-10">
+            <div className="rounded-3xl bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-950 text-white shadow-xs p-6 sm:p-8">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="text-base sm:text-lg font-extrabold tracking-tight">
+                    Persatuan Guru Republik Indonesia (PGRI) Kabupaten Jepara
+                  </h3>
+                  <p className="mt-3 text-sm font-semibold text-teal-100">
+                    Kantor Pusat PGRI Kabupaten Jepara
+                  </p>
+                  <address className="not-italic mt-1 text-sm text-teal-100/90 leading-relaxed">
+                    Jl. Bata Putih, Demaan VI, Demaan,
+                    <br />
+                    Kec. Jepara, Kabupaten Jepara,
+                    <br />
+                    Jawa Tengah 59419 Gedung Lantai II
+                  </address>
+                  <a
+                    href="https://share.google/CSwP3sgIHc0wkf1QV"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-3 inline-flex items-center gap-2 text-xs font-bold text-teal-200 hover:text-white hover:underline"
+                  >
+                    <FontAwesomeIcon icon={faLocation} className="text-[11px]" />
+                    Lihat Lokasi di Google Maps
+                  </a>
+                </div>
+                <div className="text-sm text-teal-100/90 space-y-2.5 md:text-right">
+                  <p>
+                    <FontAwesomeIcon icon={faPhone} className="text-[11px] mr-2 text-teal-300" />
+                    Telp.{" "}
+                    <a href="tel:+62291592479" className="font-semibold text-white hover:underline">
+                      0291 592479
+                    </a>
+                  </p>
+                  <p>
+                    <FontAwesomeIcon icon={faEnvelope} className="text-[11px] mr-2 text-teal-300" />
+                    Email:{" "}
+                    <a href="mailto:pgrijepara@gmail.com" className="font-semibold text-white hover:underline">
+                      pgrijepara@gmail.com
+                    </a>
+                  </p>
+                  <p className="md:pl-8">
+                    <a href="mailto:kab_jepara@pgri.or.od" className="font-semibold text-white hover:underline">
+                      kab_jepara@pgri.or.od
+                    </a>
+                  </p>
+                  <p>
+                    <FontAwesomeIcon icon={faEarth} className="text-[11px] mr-2 text-teal-300" />
+                    Website resmi:{" "}
+                    <a
+                      href="https://www.pgrikabupatenjepara.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-white hover:underline"
+                    >
+                      www.pgrikabupatenjepara.com
+                    </a>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          {isMobile && <div className="h-16" />}
         </main>
       </div>
 
+      <DeceasedDetailPopup />
       {isMobile && <FooterMobile />}
     </div>
   );

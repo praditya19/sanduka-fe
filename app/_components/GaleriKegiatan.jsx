@@ -130,6 +130,7 @@ const GaleriKegiatan = () => {
   const [videoDashboards, setVideoDashboards] = useState([]);
 
   const [showAllEventsPopup, setShowAllEventsPopup] = useState(false);
+  const eventSwiperRef = useRef(null);
   const [showEventDetailPopup, setShowEventDetailPopup] = useState(false);
   const [selectedEventDetail, setSelectedEventDetail] = useState(null);
 
@@ -153,13 +154,44 @@ const GaleriKegiatan = () => {
   };
 
   // Timer bergulir: ganti gambar otomatis sesuai detik dari pengaturan.
+  // Berhenti total saat popup event terbuka agar popup tidak berkedip/remount
+  // (komponen popup ter-reset tiap render induk) dan form bisa diisi/di-scroll.
   useEffect(() => {
     if (!nonEventGalleries.length) return;
+    if (showPopup || showAllEventsPopup || showEventDetailPopup) return;
     const id = setInterval(() => {
       setActiveIndex((i) => (i + 1) % nonEventGalleries.length);
     }, Math.max(1, rollDetik) * 1000);
     return () => clearInterval(id);
-  }, [rollDetik, nonEventGalleries]);
+  }, [
+    rollDetik,
+    nonEventGalleries,
+    showPopup,
+    showAllEventsPopup,
+    showEventDetailPopup,
+  ]);
+
+  // Kunci scroll halaman belakang saat popup event terbuka.
+  useEffect(() => {
+    const anyOpen = showPopup || showAllEventsPopup || showEventDetailPopup;
+    if (!anyOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [showPopup, showAllEventsPopup, showEventDetailPopup]);
+
+  // Hentikan marquee event saat popup terbuka (klik slide tidak meleset).
+  useEffect(() => {
+    const swiper = eventSwiperRef.current;
+    if (!swiper?.autoplay) return;
+    if (showPopup || showAllEventsPopup || showEventDetailPopup) {
+      swiper.autoplay.stop();
+    } else {
+      swiper.autoplay.start();
+    }
+  }, [showPopup, showAllEventsPopup, showEventDetailPopup]);
 
   useEffect(() => {
     if (activeIndex >= nonEventGalleries.length) setActiveIndex(0);
@@ -566,10 +598,13 @@ const GaleriKegiatan = () => {
                 speed={4000}
                 autoplay={{
                   delay: 0,
-                  disableOnInteraction: false,
+                  disableOnInteraction: true,
                   pauseOnMouseEnter: true,
                 }}
                 className="w-full !py-4 marquee-swiper px-4 md:px-12"
+                onSwiper={(swiper) => {
+                  eventSwiperRef.current = swiper;
+                }}
               >
                 {displayItems.map((item, index) => (
                   <SwiperSlide
@@ -711,8 +746,8 @@ const GaleriKegiatan = () => {
       ></div>
       
       <div
-        className="relative bg-gradient-to-br from-white via-white to-gray-50 rounded-2xl shadow-2xl z-[1001] w-full max-w-6xl mx-4 transform transition-all duration-300 ease-in-out overflow-hidden border border-white/20"
-        style={{ maxHeight: "90vh" }}
+        className="relative flex max-h-[92dvh] flex-col bg-gradient-to-br from-white via-white to-gray-50 rounded-2xl shadow-2xl z-[1001] w-full max-w-6xl mx-4 transform transition-all duration-300 ease-in-out overflow-hidden border border-white/20"
+        style={{ maxHeight: "92dvh" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header dengan gradient dan dekorasi */}
@@ -737,10 +772,7 @@ const GaleriKegiatan = () => {
           </button>
         </div>
 
-        <div
-          className="p-6 overflow-y-auto bg-gradient-to-b from-gray-50 to-white"
-          style={{ maxHeight: "calc(90vh - 80px)" }}
-        >
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 bg-gradient-to-b from-gray-50 to-white">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {eventGalleries.map((event, index) => (
               <div
@@ -1395,8 +1427,8 @@ const GaleriKegiatan = () => {
           onClick={() => setShowEventDetailPopup(false)}
         ></div>
         <div
-          className="relative bg-white rounded-lg shadow-xl z-[1001] w-full max-w-4xl mx-4 transform transition-all duration-300 ease-in-out overflow-hidden"
-          style={{ maxHeight: "90vh" }}
+          className="relative flex max-h-[92dvh] flex-col bg-white rounded-lg shadow-xl z-[1001] w-full max-w-4xl mx-4 transform transition-all duration-300 ease-in-out overflow-hidden"
+          style={{ maxHeight: "92dvh" }}
           onClick={(e) =>
             e.stopPropagation()
           } /* Mencegah klik di dalam popup menutup modal */
@@ -1411,10 +1443,7 @@ const GaleriKegiatan = () => {
             </button>
           </div>
 
-          <div
-            className="p-6 overflow-y-auto"
-            style={{ maxHeight: "calc(90vh - 80px)" }}
-          >
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div>
                 <div className="relative w-full rounded-lg overflow-hidden shadow-md mb-4">
@@ -2472,7 +2501,7 @@ const GaleriKegiatan = () => {
           onClick={() => setShowPopup(false)}
         ></div>
         <div
-          className="relative bg-white rounded-lg p-4 sm:p-6 shadow-xl z-[1001] w-full max-w-xs sm:max-w-md md:max-w-lg mx-4 transform transition-all duration-300 ease-in-out overflow-y-auto max-h-[90vh]"
+          className="relative bg-white rounded-lg p-4 sm:p-6 shadow-xl z-[1001] w-full max-w-xs sm:max-w-md md:max-w-lg mx-4 transform transition-all duration-300 ease-in-out overflow-y-auto max-h-[92dvh]"
           onClick={(e) =>
             e.stopPropagation()
           } /* Mencegah klik di dalam popup menutup modal */
@@ -2774,4 +2803,4 @@ const GaleriKegiatan = () => {
   );
 };
 
-export default GaleriKegiatan;
+export default React.memo(GaleriKegiatan);
