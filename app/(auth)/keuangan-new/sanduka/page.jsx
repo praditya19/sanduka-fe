@@ -64,7 +64,7 @@ const SandukaHub = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 p-3 md:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-50 p-3 md:p-6 lg:p-8 keuangan-font">
       {/* Header Area */}
       <div className="max-w-[1400px] mx-auto mb-6 print:hidden">
         <div className="flex items-center justify-between mb-4">

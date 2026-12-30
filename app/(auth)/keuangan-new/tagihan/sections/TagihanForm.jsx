@@ -15,8 +15,46 @@ import {
 } from "react-icons/fa";
 import BackButton from "../../components/BackButton";
 import GlobalApi from "@/app/_utils/GlobalApi";
+import { useMute } from "@/app/MuteContext";
 import * as XLSX from "xlsx";
 import toast, { Toaster } from "react-hot-toast";
+
+// Suara notifikasi berhasil (tanpa file eksternal).
+const playSuccessSound = () => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      ctx.resume();
+    }
+    const now = ctx.currentTime;
+    [
+      { f: 784.0, t: 0 },
+      { f: 987.77, t: 0.12 },
+      { f: 1318.51, t: 0.24 },
+    ].forEach(({ f, t }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = f;
+      gain.gain.setValueAtTime(0.0001, now + t);
+      gain.gain.exponentialRampToValueAtTime(0.25, now + t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + 0.32);
+    });
+    setTimeout(() => {
+      try {
+        ctx.close();
+      } catch (e) {}
+    }, 900);
+  } catch (error) {
+    console.warn("Gagal memutar suara notifikasi:", error);
+  }
+};
 
 const EXCLUDED_TAGIHAN_POS = ["PEMASUKAN DARI BANK"];
 
@@ -130,6 +168,12 @@ const SisaTagihanLines = ({ summary, loading = false, dark = false, align = "lef
 };
 
 const TagihanForm = () => {
+  const muteContext = useMute();
+  const isMuted = Boolean(muteContext?.isMuted);
+  const notifySaved = (message) => {
+    toast.success(message);
+    if (!isMuted) playSuccessSound();
+  };
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
   const [monthFilter, setMonthFilter] = useState(String(new Date().getMonth() + 1).padStart(2, "0"));
@@ -1250,7 +1294,7 @@ const TagihanForm = () => {
       }));
       const savedRows = await GlobalApi.createTransaksiCabangBatch(payload);
       const sandukaSync = await syncSandukaPaymentsToCash(savedRows, validItems);
-      toast.success(`${validItems.length} transaksi cabang berhasil dicatat!`);
+      notifySaved(`${validItems.length} transaksi cabang berhasil dicatat!`);
       if (sandukaSync.synced > 0) {
         toast.success(
           `${sandukaSync.synced} pembayaran Sanduka otomatis masuk ke Buku Kas Sanduka.`,
@@ -1291,7 +1335,7 @@ const TagihanForm = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 keuangan-font">
       <Toaster position="top-center" />
 
       {/* Page Title */}

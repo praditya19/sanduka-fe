@@ -72,7 +72,31 @@
     }
     body {
       @apply bg-background text-foreground;
+      font-family: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
     }
+  }
+
+  /* Tipografi standar untuk seluruh modul keuangan */
+  .keuangan-font {
+    font-family: Inter, "Segoe UI", Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .keuangan-font table {
+    font-size: 14px;
+  }
+
+  .keuangan-font table th {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+
+  .keuangan-font input,
+  .keuangan-font select,
+  .keuangan-font textarea {
+    font-family: inherit;
+    font-size: 14px;
   }
 
   @keyframes blink {

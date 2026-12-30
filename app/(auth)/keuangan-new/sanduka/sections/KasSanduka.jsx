@@ -27,8 +27,47 @@ import {
 } from "react-icons/fa";
 import BackButton from "../../components/BackButton";
 import GlobalApi from "@/app/_utils/GlobalApi";
+import { useMute } from "@/app/MuteContext";
 import * as XLSX from "xlsx";
 import toast, { Toaster } from "react-hot-toast";
+
+// Suara notifikasi berhasil (tanpa file eksternal), mengikuti pola modul lain.
+const playSuccessSound = () => {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      ctx.resume();
+    }
+    const now = ctx.currentTime;
+    const notes = [
+      { f: 784.0, t: 0 },
+      { f: 987.77, t: 0.12 },
+      { f: 1318.51, t: 0.24 },
+    ];
+    notes.forEach(({ f, t }) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = f;
+      gain.gain.setValueAtTime(0.0001, now + t);
+      gain.gain.exponentialRampToValueAtTime(0.25, now + t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.3);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + t);
+      osc.stop(now + t + 0.32);
+    });
+    setTimeout(() => {
+      try {
+        ctx.close();
+      } catch (e) {}
+    }, 900);
+  } catch (error) {
+    console.warn("Gagal memutar suara notifikasi:", error);
+  }
+};
 
 // Ekstrak nama cabang dari keterangan transaksi
 // Contoh: "Pemasukan Sanduka Sumbangan Anggota Cabang PAKIS AJI (Transfer) untuk Maret 2026"
@@ -64,6 +103,14 @@ const getTransactionSelectionKey = (transaction) =>
   `${String(transaction?.jenis || "").toUpperCase()}-${transaction?.id}`;
 
 const KasSanduka = () => {
+  const muteContext = useMute();
+  const isMuted = Boolean(muteContext?.isMuted);
+
+  const notifySaved = (message) => {
+    toast.success(message);
+    if (!isMuted) playSuccessSound();
+  };
+
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
   const [monthFilter, setMonthFilter] = useState(
@@ -163,6 +210,7 @@ const KasSanduka = () => {
   const dropdownRef = useRef(null);
 
   const [showEditModal, setShowEditModal] = useState(false);
+  const [savingEdit, setSavingEdit] = useState(false);
   const [editJenis, setEditJenis] = useState("");
   const [editForm, setEditForm] = useState({});
 
@@ -494,7 +542,7 @@ const KasSanduka = () => {
           namaPosPengeluaran: newPosName,
         });
       }
-      toast.success("Pos berhasil ditambahkan!");
+      notifySaved("Pos berhasil ditambahkan!");
       setNewPosName("");
       fetchAuxData();
     } catch (error) {
@@ -605,6 +653,7 @@ const KasSanduka = () => {
   };
 
   const handleSaveEdit = async () => {
+    setSavingEdit(true);
     try {
       if (!editForm.tanggalTransaksi) {
         throw new Error("Tanggal wajib diisi");
@@ -615,6 +664,7 @@ const KasSanduka = () => {
       if (editJenis === "PEMASUKAN") {
         const payload = {
           id: editForm.id,
+          nomorBukti: editForm.nomorBukti || null,
           tanggalTransaksi: editForm.tanggalTransaksi,
           posPenerimaan: editForm.pos, // mapping balik ke backend
           setoranBulan: Number(month),
@@ -622,14 +672,14 @@ const KasSanduka = () => {
           jenisPenerimaan: editForm.jenis,
           cabang: editForm.cabang,
           nominal: Number(editForm.nominal),
-          keterangan: editForm.keterangan,
+          keterangan: editForm.keterangan || "",
         };
 
         await GlobalApi.updatePemasukanKasSanduka(editForm.id, payload);
       } else if (editJenis === "PENGELUARAN") {
         const payload = {
           id: editForm.id,
-          nomorBukti: editForm.nomorBukti,
+          nomorBukti: editForm.nomorBukti || null,
           tanggalTransaksi: editForm.tanggalTransaksi,
           posPengeluaran: editForm.pos,
           setoranBulan: Number(month),
@@ -646,12 +696,14 @@ const KasSanduka = () => {
         await GlobalApi.updatePengeluaranKasSanduka(editForm.id, payload);
       }
 
-      toast.success("Data berhasil diperbarui!");
+      notifySaved("Perubahan kas sanduka berhasil disimpan!");
       setShowEditModal(false);
       fetchData();
     } catch (error) {
       console.error("Gagal update:", error);
       toast.error("Gagal menyimpan perubahan.");
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -907,7 +959,7 @@ const KasSanduka = () => {
         setSubmitting(true);
         try {
           await GlobalApi.postSesuaiTargetSanduka(targetDate);
-          toast.success("Data sesuai target berhasil dibuat!");
+          notifySaved("Data sesuai target berhasil dibuat!");
           if (showModalIn) setShowModalIn(false);
           setConfirmModal((prev) => ({ ...prev, isOpen: false }));
           fetchData();
@@ -941,7 +993,7 @@ const KasSanduka = () => {
       };
 
       await GlobalApi.postPemasukanSanduka(payload);
-      toast.success("Pemasukan kas berhasil dicatat!");
+      notifySaved("Pemasukan kas berhasil dicatat!");
       setShowModalIn(false);
       setFormIn({
         tanggalTransaksi: new Date().toISOString().split("T")[0],
@@ -1020,7 +1072,7 @@ const KasSanduka = () => {
         }),
       };
       await GlobalApi.postPengeluaranSanduka(payload);
-      toast.success("Pengeluaran kas berhasil dicatat!");
+      notifySaved("Pengeluaran kas berhasil dicatat!");
       setShowModalOut(false);
       setFormOut({
         tanggalTransaksi: new Date().toISOString().split("T")[0],
@@ -1046,7 +1098,7 @@ const KasSanduka = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 keuangan-font">
       <style>{`
         .sanduka-print-report { display: none; }
         @media print {
@@ -1371,7 +1423,7 @@ const KasSanduka = () => {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1320px] text-left border-collapse">
             <thead>
-              <tr className="bg-slate-100 text-sm uppercase font-bold text-slate-800 tracking-wide border-b border-slate-200">
+              <tr className="bg-slate-100 text-xs uppercase font-bold text-slate-700 tracking-wider border-b border-slate-200">
                 <th className="px-3 py-4 text-center print:hidden w-14">
                   <input
                     type="checkbox"
@@ -1425,24 +1477,24 @@ const KasSanduka = () => {
                         ) : null}
                       </td>
                       <td
-                        className={`px-5 py-4 text-sm md:text-base font-semibold text-slate-700 text-center whitespace-nowrap border-l-4 ${meta.border}`}
+                        className={`px-4 py-3 text-sm font-semibold text-slate-700 text-center whitespace-nowrap border-l-4 ${meta.border}`}
                       >
                         {t.formattedDate}
                       </td>
-                      <td className="px-5 py-4">
-                        <div className="flex flex-wrap items-center gap-2 mb-1.5">
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
                           <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-md border text-[11px] font-extrabold uppercase tracking-wider ${meta.badge}`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold uppercase tracking-wider ${meta.badge}`}
                           >
                             {meta.label}
                           </span>
                           <span
-                            className={`text-base md:text-lg font-extrabold ${meta.code} leading-snug break-all`}
+                            className={`text-sm font-bold ${meta.code} leading-snug break-all`}
                           >
                             {formatLedgerText(t.nomorBukti)}
                           </span>
                         </div>
-                        <div className="mt-1 text-sm md:text-base leading-relaxed break-words">
+                        <div className="mt-1 text-sm leading-relaxed break-words">
                           <span className="font-semibold italic text-slate-800">
                             {description.title}
                           </span>
@@ -1452,45 +1504,45 @@ const KasSanduka = () => {
                             </span>
                           )}
                           {description.source && (
-                            <span className="mt-1 flex w-fit items-center rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold not-italic text-emerald-800">
+                            <span className="mt-1 flex w-fit items-center rounded-md bg-emerald-100 px-2 py-0.5 text-[10px] font-bold not-italic text-emerald-800">
                               Referensi: {description.source}
                             </span>
                           )}
                           {jumlahAnggota != null && (
-                            <span className="mt-1 ml-0 sm:ml-1.5 inline-flex w-fit items-center rounded-md bg-sky-100 px-2 py-0.5 text-[11px] font-bold not-italic text-sky-800">
+                            <span className="mt-1 ml-0 sm:ml-1.5 inline-flex w-fit items-center rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-bold not-italic text-sky-800">
                               Jumlah Anggota:{" "}
                               {jumlahAnggota.toLocaleString("id-ID")}
                             </span>
                           )}
                         </div>
                       </td>
-                      <td className="px-5 py-4 text-right text-base md:text-lg font-extrabold text-emerald-700 whitespace-nowrap">
+                      <td className="px-4 py-3 text-right text-sm font-bold text-emerald-700 whitespace-nowrap">
                         {t.debet > 0 ? formatCurrency(t.debet) : "Rp 0"}
                       </td>
-                      <td className="px-5 py-4 text-right text-base md:text-lg font-extrabold text-rose-700 whitespace-nowrap">
+                      <td className="px-4 py-3 text-right text-sm font-bold text-rose-700 whitespace-nowrap">
                         {t.kredit > 0 ? formatCurrency(t.kredit) : "Rp 0"}
                       </td>
-                      <td className="px-5 py-4 text-right text-base md:text-lg font-extrabold text-slate-900 whitespace-nowrap">
+                      <td className="px-4 py-3 text-right text-sm font-bold text-slate-900 whitespace-nowrap">
                         {formatCurrency(t.runningBalance)}
                       </td>
-                      <td className="px-5 py-4 text-center print:hidden">
+                      <td className="px-4 py-3 text-center print:hidden">
                         {!meta.isSaldoAwal ? (
-                          <div className="flex items-center justify-center gap-2">
+                          <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleEditClick(t.id, t.jenis)}
                               title="Edit transaksi"
-                              className="inline-flex min-h-11 min-w-24 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-4 text-sm font-extrabold text-indigo-700 shadow-sm transition hover:bg-indigo-50 hover:border-indigo-300"
+                              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 text-xs font-bold text-indigo-700 shadow-sm transition hover:bg-indigo-50 hover:border-indigo-300"
                             >
-                              <FaEdit size={14} /> <span>Edit</span>
+                              <FaEdit size={12} /> <span>Edit</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteRow(t.id, t.jenis)}
                               title="Hapus transaksi"
-                              className="inline-flex min-h-11 min-w-24 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-white px-4 text-sm font-extrabold text-rose-700 shadow-sm transition hover:bg-rose-50 hover:border-rose-300"
+                              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 text-xs font-bold text-rose-700 shadow-sm transition hover:bg-rose-50 hover:border-rose-300"
                             >
-                              <FaTrash size={14} /> <span>Hapus</span>
+                              <FaTrash size={12} /> <span>Hapus</span>
                             </button>
                           </div>
                         ) : (
@@ -1521,7 +1573,7 @@ const KasSanduka = () => {
             {/* Table Footer - Compact Total */}
             {!loading && filteredTransactions.length > 0 && (
               <tfoot className="bg-slate-900 text-white">
-                <tr className="font-extrabold text-sm md:text-base">
+                <tr className="font-bold text-sm">
                   <td
                     colSpan="3"
                     className="px-4 py-4 uppercase tracking-wider text-slate-100"
@@ -2611,155 +2663,237 @@ const KasSanduka = () => {
         )}
       </AnimatePresence>
 
-      {/* Form Edit */}
-      {showEditModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-          <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl p-6 animate-fadeIn">
-            {/* HEADER */}
-            <div className="flex justify-between items-center mb-4">
-              <h2 className="text-xl font-bold text-slate-900">
-                Edit Transaksi
-              </h2>
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="text-lg text-slate-600 hover:text-rose-600"
-              >
-                ✕
-              </button>
-            </div>
+      {/* Bottom Sheet Form Edit */}
+      <AnimatePresence>
+        {showEditModal && (
+          <motion.div
+            key="edit-sheet-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            onClick={() => !savingEdit && setShowEditModal(false)}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 backdrop-blur-sm"
+          >
+            <motion.div
+              key="edit-sheet-panel"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 320, damping: 32 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-3xl max-h-[92vh] flex flex-col rounded-t-[28px] bg-white shadow-2xl overflow-hidden"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Edit Transaksi Kas Sanduka"
+            >
+              {/* Drag handle + Header */}
+              <div className="shrink-0 border-b border-slate-200 bg-white px-5 pt-3 pb-4">
+                <div className="mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300" />
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-base md:text-lg font-bold text-slate-900">
+                      Edit Transaksi Kas Sanduka
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Semua keterangan dapat diubah, termasuk transaksi operasional 15%.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowEditModal(false)}
+                    disabled={savingEdit}
+                    aria-label="Tutup"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-rose-100 hover:text-rose-700 disabled:opacity-50"
+                  >
+                    <FaTimes size={14} />
+                  </button>
+                </div>
 
-            {/* TABS */}
-            <div className="flex mb-6 border-b border-slate-200">
-              <button
-                className={`px-4 py-2 text-sm sm:text-base font-bold ${editJenis === "PEMASUKAN"
-                  ? "border-b-2 border-emerald-600 text-emerald-700"
-                  : "text-slate-500"
-                  }`}
-              >
-                Pemasukan
-              </button>
-              <button
-                className={`px-4 py-2 text-sm sm:text-base font-bold ${editJenis === "PENGELUARAN"
-                  ? "border-b-2 border-rose-600 text-rose-700"
-                  : "text-slate-500"
-                  }`}
-              >
-                Pengeluaran
-              </button>
-            </div>
+                {/* TABS */}
+                <div className="mt-4 flex border-b border-slate-200">
+                  <button
+                    type="button"
+                    className={`px-4 py-2 text-sm font-bold transition ${
+                      editJenis === "PEMASUKAN"
+                        ? "border-b-2 border-emerald-600 text-emerald-700"
+                        : "text-slate-500"
+                    }`}
+                  >
+                    Pemasukan
+                  </button>
+                  <button
+                    type="button"
+                    className={`px-4 py-2 text-sm font-bold transition ${
+                      editJenis === "PENGELUARAN"
+                        ? "border-b-2 border-rose-600 text-rose-700"
+                        : "text-slate-500"
+                    }`}
+                  >
+                    Pengeluaran
+                  </button>
+                </div>
+              </div>
 
-            {/* FORM */}
-            <div className="grid grid-cols-2 gap-4 text-sm sm:text-base">
-              <input
-                type="date"
-                value={editForm.tanggalTransaksi || ""}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, tanggalTransaksi: e.target.value })
-                }
-                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
-              />
+              {/* Form fields */}
+              <div className="flex-1 overflow-y-auto px-5 py-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                      Tanggal Transaksi
+                    </span>
+                    <input
+                      type="date"
+                      value={editForm.tanggalTransaksi || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, tanggalTransaksi: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                    />
+                  </label>
 
-              <input
-                type="text"
-                placeholder="Nomor Bukti"
-                value={editForm.nomorBukti || ""}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, nomorBukti: e.target.value })
-                }
-                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
-              />
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                      Nomor Bukti
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Nomor Bukti"
+                      value={editForm.nomorBukti || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, nomorBukti: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                    />
+                  </label>
 
-              <input
-                type="text"
-                placeholder="Pos"
-                value={editForm.pos || ""}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, pos: e.target.value })
-                }
-                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
-              />
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                      Pos
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Pos"
+                      value={editForm.pos || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, pos: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                    />
+                  </label>
 
-              <input
-                type="number"
-                placeholder="Nominal"
-                value={editForm.nominal || ""}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, nominal: e.target.value })
-                }
-                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
-              />
+                  <label className="block">
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                      Nominal (Rp)
+                    </span>
+                    <input
+                      type="number"
+                      placeholder="Nominal"
+                      value={editForm.nominal || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, nominal: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                    />
+                  </label>
 
-              <input
-                type="text"
-                placeholder="Cabang"
-                value={editForm.cabang || ""}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, cabang: e.target.value })
-                }
-                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
-              />
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                      Nama Cabang
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Cabang"
+                      value={editForm.cabang || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, cabang: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                    />
+                  </label>
 
-              <input
-                type="text"
-                placeholder="Keterangan"
-                value={editForm.keterangan || ""}
-                onChange={(e) =>
-                  setEditForm({ ...editForm, keterangan: e.target.value })
-                }
-                className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500 col-span-2"
-              />
+                  {/* KHUSUS PENGELUARAN */}
+                  {editJenis === "PENGELUARAN" && (
+                    <>
+                      <label className="block">
+                        <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                          Yang Meninggal
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Yang Meninggal"
+                          value={editForm.yangMeninggal || ""}
+                          onChange={(e) =>
+                            setEditForm({
+                              ...editForm,
+                              yangMeninggal: e.target.value,
+                            })
+                          }
+                          className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                        />
+                      </label>
 
-              {/* KHUSUS PENGELUARAN */}
-              {editJenis === "PENGELUARAN" && (
-                <>
-                  <input
-                    type="text"
-                    placeholder="Yang Meninggal"
-                    value={editForm.yangMeninggal || ""}
-                    onChange={(e) =>
-                      setEditForm({
-                        ...editForm,
-                        yangMeninggal: e.target.value,
-                      })
-                    }
-                    className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
-                  />
+                      <label className="block">
+                        <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                          Nama Penerima
+                        </span>
+                        <input
+                          type="text"
+                          placeholder="Nama Penerima"
+                          value={editForm.namaPenerima || ""}
+                          onChange={(e) =>
+                            setEditForm({
+                              ...editForm,
+                              namaPenerima: e.target.value,
+                            })
+                          }
+                          className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                        />
+                      </label>
+                    </>
+                  )}
 
-                  <input
-                    type="text"
-                    placeholder="Nama Penerima"
-                    value={editForm.namaPenerima || ""}
-                    onChange={(e) =>
-                      setEditForm({
-                        ...editForm,
-                        namaPenerima: e.target.value,
-                      })
-                    }
-                    className="border border-slate-300 rounded-lg px-3 py-2 text-slate-800 placeholder:text-slate-500"
-                  />
-                </>
-              )}
-            </div>
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                      Keterangan (bisa diedit, termasuk operasional 15%)
+                    </span>
+                    <textarea
+                      rows={4}
+                      placeholder="Keterangan transaksi"
+                      value={editForm.keterangan || ""}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, keterangan: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm leading-relaxed text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                    />
+                  </label>
+                </div>
+              </div>
 
-            {/* ACTION */}
-            <div className="flex justify-end gap-2 mt-6">
-              <button
-                onClick={() => setShowEditModal(false)}
-                className="px-4 py-2 text-sm sm:text-base font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200"
-              >
-                Batal
-              </button>
-
-              <button
-                onClick={handleSaveEdit}
-                className="px-4 py-2 text-sm sm:text-base font-semibold bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-              >
-                Simpan
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              {/* Sticky action footer */}
+              <div className="shrink-0 flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-4">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(false)}
+                  disabled={savingEdit}
+                  className="px-5 py-2.5 text-sm font-bold text-slate-700 bg-white border border-slate-300 rounded-xl hover:bg-slate-100 transition disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEdit}
+                  disabled={savingEdit}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-bold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 shadow-lg shadow-emerald-100 transition disabled:opacity-60"
+                >
+                  <FaSave size={14} />
+                  <span>{savingEdit ? "Menyimpan..." : "Simpan Perubahan"}</span>
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
