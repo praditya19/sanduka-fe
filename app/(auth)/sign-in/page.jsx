@@ -67,7 +67,7 @@ const NotificationPopup = ({ type, message, onClose }) => {
         onClick={onClose}
       ></div>
       <div
-        className={`relative ${getBgColor()} rounded-lg p-8 shadow-xl z-10 w-96 text-center transform transition-all duration-300 ease-in-out`}
+        className={`relative ${getBgColor()} rounded-lg p-6 sm:p-8 shadow-xl z-10 w-[90vw] max-w-sm text-center transform transition-all duration-300 ease-in-out`}
       >
         <button
           onClick={onClose}
@@ -178,11 +178,15 @@ function SignIn() {
 
       setTimeout(() => {
         router.push("/home");
-      }, 3000);
+      }, 600);
     } catch (error) {
       console.error("Error:", error);
 
-      if (error.response?.status === 524 || error.status === 524) {
+      if (
+        error.statusCode === 524 ||
+        error.response?.status === 524 ||
+        error.status === 524
+      ) {
         setIsServerDown(true);
         return;
       }
@@ -228,11 +232,11 @@ function SignIn() {
         />
       )}
 
-      <div className="flex flex-col items-center justify-center p-8 sm:p-10 bg-white border border-slate-200/90 rounded-3xl shadow-sm w-full max-w-md sm:max-w-lg">
-        <div className="p-3 bg-teal-50/80 rounded-2xl border border-teal-100 mb-4 shadow-2xs">
-          <Image src="/sanduka.png" width={80} height={80} alt="logo" className="object-contain" />
+      <div className="flex flex-col items-center justify-center p-5 sm:p-8 md:p-10 bg-white border border-slate-200/90 rounded-3xl shadow-sm w-full max-w-md sm:max-w-lg">
+        <div className="p-2.5 sm:p-3 bg-teal-50/80 rounded-2xl border border-teal-100 mb-3 sm:mb-4 shadow-2xs">
+          <Image src="/sanduka.png" width={80} height={80} alt="logo" className="object-contain w-16 h-16 sm:w-20 sm:h-20" />
         </div>
-        <h2 className="font-bold text-2xl text-slate-800 tracking-tight">Masuk ke Akun</h2>
+        <h2 className="font-bold text-xl sm:text-2xl text-slate-800 tracking-tight">Masuk ke Akun</h2>
         <h4 className="text-slate-500 mt-1.5 text-center text-xs sm:text-sm">
           Masukkan Email/NPA dan Password/Tanggal Lahir Anda untuk Masuk
         </h4>
@@ -266,53 +270,57 @@ function SignIn() {
                 placeholder="user@example.com atau 3320"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 p-3 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 w-full transition"
+                className="mt-1.5 p-3 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 w-full transition"
               />
             </div>
 
-            <div className="mb-5 relative">
+            <div className="mb-5">
               <Label htmlFor="password" className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
                 {isNumericInput ? "Tanggal Lahir" : "Password"}
               </Label>
-              <Input
-                id="password"
-                autoComplete={isNumericInput ? "off" : "current-password"}
-                placeholder={isNumericInput ? "01011982" : "********"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                type={
-                  isNumericInput ? "text" : showPassword ? "text" : "password"
-                }
-                className="mt-1.5 p-3 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 w-full transition"
-              />
-              {!isNumericInput && (
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 focus:outline-none"
-                  style={{ top: "70%", transform: "translateY(-50%)" }}
-                >
-                  {showPassword ? (
-                    <AiOutlineEyeInvisible className="h-5 w-5 text-slate-500 hover:text-slate-700" />
-                  ) : (
-                    <AiOutlineEye className="h-5 w-5 text-slate-500 hover:text-slate-700" />
-                  )}
-                </button>
-              )}
+              <div className="relative mt-1.5">
+                <Input
+                  id="password"
+                  autoComplete={isNumericInput ? "off" : "current-password"}
+                  placeholder={isNumericInput ? "01011982" : "********"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  type={
+                    isNumericInput ? "text" : showPassword ? "text" : "password"
+                  }
+                  className="p-3 pr-11 text-base sm:text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600 w-full transition"
+                />
+                {!isNumericInput && (
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center focus:outline-none"
+                  >
+                    {showPassword ? (
+                      <AiOutlineEyeInvisible className="h-5 w-5 text-slate-500 hover:text-slate-700" />
+                    ) : (
+                      <AiOutlineEye className="h-5 w-5 text-slate-500 hover:text-slate-700" />
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="my-5 flex justify-center">
-            <ReCAPTCHA
-              sitekey="6Lfcxy4qAAAAACy6hmLpVgTejZFZG3xGjn0xOVmd"
-              onChange={onChange}
-            />
+          <div className="my-4 sm:my-5 flex justify-center w-full overflow-hidden">
+            <div className="origin-top scale-[0.8] sm:scale-100">
+              <ReCAPTCHA
+                sitekey="6Lfcxy4qAAAAACy6hmLpVgTejZFZG3xGjn0xOVmd"
+                onChange={onChange}
+              />
+            </div>
           </div>
 
           <Button
             onClick={onSignIn}
             disabled={!email || !password || loader || !isVerified}
-            className="w-full mt-2 py-3 bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white font-medium text-sm rounded-xl shadow-xs transition flex justify-center items-center cursor-pointer"
+            className="w-full mt-2 min-h-[48px] px-4 py-3 bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white font-medium text-base sm:text-sm rounded-xl shadow-xs transition flex justify-center items-center cursor-pointer"
           >
             {loader ? <LoaderIcon className="animate-spin mr-2" /> : "Masuk"}
           </Button>

@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import Image from "next/image";
@@ -66,7 +66,7 @@ const NotificationPopup = ({ type, message, onClose }) => {
                 onClick={onClose}
             ></div>
             <div
-                className={`relative ${getBgColor()} rounded-lg p-8 shadow-xl z-10 w-96 text-center transform transition-all duration-300 ease-in-out`}
+                className={`relative ${getBgColor()} rounded-lg p-6 sm:p-8 shadow-xl z-10 w-[90vw] max-w-sm text-center transform transition-all duration-300 ease-in-out`}
             >
                 <button
                     onClick={onClose}
@@ -97,6 +97,7 @@ export default function SignInModal({ open, onClose }) {
     const [notification, setNotification] = useState(null);
     const router = useRouter();
     const { setToken } = useAuth();
+    const redirectTimer = useRef(null);
 
     // Reset form when modal closes
     useEffect(() => {
@@ -107,8 +108,18 @@ export default function SignInModal({ open, onClose }) {
             setError("");
             setIsVerified(false);
             setNotification(null);
+            if (redirectTimer.current) {
+                clearTimeout(redirectTimer.current);
+                redirectTimer.current = null;
+            }
         }
     }, [open]);
+
+    useEffect(() => {
+        return () => {
+            if (redirectTimer.current) clearTimeout(redirectTimer.current);
+        };
+    }, []);
 
     // Close on Escape key
     useEffect(() => {
@@ -174,10 +185,10 @@ export default function SignInModal({ open, onClose }) {
                 ),
             });
 
-            setTimeout(() => {
+            redirectTimer.current = setTimeout(() => {
                 onClose();
                 router.push("/home");
-            }, 3000);
+            }, 600);
         } catch (error) {
             console.error("Error:", error);
             setNotification({
@@ -199,7 +210,7 @@ export default function SignInModal({ open, onClose }) {
     return (
         <AnimatePresence>
             {open && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
                     {/* Backdrop */}
                     <motion.div
                         initial={{ opacity: 0 }}
@@ -216,19 +227,19 @@ export default function SignInModal({ open, onClose }) {
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.9, y: 30 }}
                         transition={{ type: "spring", damping: 25, stiffness: 300 }}
-                        className="relative z-10 w-full max-w-md mx-4 bg-white rounded-2xl shadow-2xl overflow-hidden"
+                        className="relative z-10 w-full max-w-md bg-white rounded-2xl shadow-2xl max-h-[90dvh] overflow-y-auto overscroll-contain"
                     >
                         {/* Close button */}
                         <button
                             onClick={onClose}
-                            className="absolute top-4 right-4 z-20 p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
+                            className="absolute top-3 right-3 sm:top-4 sm:right-4 z-20 p-1.5 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors"
                             aria-label="Tutup"
                         >
                             <X className="h-5 w-5" />
                         </button>
 
                         {/* Content */}
-                        <div className="p-6 sm:p-8">
+                        <div className="p-4 sm:p-8">
                             {notification && (
                                 <NotificationPopup
                                     type={notification.type}
@@ -243,8 +254,9 @@ export default function SignInModal({ open, onClose }) {
                                     width={80}
                                     height={80}
                                     alt="logo"
+                                    className="object-contain w-16 h-16 sm:w-20 sm:h-20"
                                 />
-                                <h2 className="font-bold text-xl sm:text-2xl mt-3">
+                                <h2 className="font-bold text-lg sm:text-2xl mt-2 sm:mt-3">
                                     Masuk ke Akun
                                 </h2>
                                 <p className="text-gray-500 mt-1 text-center text-sm">
@@ -252,7 +264,7 @@ export default function SignInModal({ open, onClose }) {
                                 </p>
                             </div>
 
-                            <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-xs text-gray-700">
+                            <div className="mt-3 sm:mt-4 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2.5 sm:px-4 sm:py-3 text-xs text-gray-700">
                                 <p className="font-semibold text-teal-800 mb-1">
                                     Informasi Login
                                 </p>
@@ -284,54 +296,59 @@ export default function SignInModal({ open, onClose }) {
                                         placeholder="user@example.com atau 3320"
                                         value={email}
                                         onChange={(e) => setEmail(e.target.value)}
-                                        className="mt-2 p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 w-full"
+                                        className="mt-1.5 sm:mt-2 p-3 text-base sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 w-full"
                                     />
                                 </div>
 
-                                <div className="relative">
+                                <div>
                                     <Label htmlFor="modal-password" className="block text-sm">
                                         {isNumericInput ? "Tanggal Lahir" : "Password"}
                                     </Label>
-                                    <Input
-                                        id="modal-password"
-                                        placeholder={isNumericInput ? "01011982" : "********"}
-                                        value={password}
-                                        onChange={(e) => setPassword(e.target.value)}
-                                        type={
-                                            isNumericInput
-                                                ? "text"
-                                                : showPassword
+                                    <div className="relative mt-1.5 sm:mt-2">
+                                        <Input
+                                            id="modal-password"
+                                            placeholder={isNumericInput ? "01011982" : "********"}
+                                            value={password}
+                                            onChange={(e) => setPassword(e.target.value)}
+                                            type={
+                                                isNumericInput
                                                     ? "text"
-                                                    : "password"
-                                        }
-                                        className="mt-2 p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 w-full"
-                                    />
-                                    {!isNumericInput && (
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute inset-y-0 right-0 flex items-center pr-3 focus:outline-none"
-                                            style={{ top: "70%", transform: "translateY(-50%)" }}
-                                        >
-                                            {showPassword ? (
-                                                <AiOutlineEyeInvisible className="h-5 w-5 text-gray-500" />
-                                            ) : (
-                                                <AiOutlineEye className="h-5 w-5 text-gray-500" />
-                                            )}
-                                        </button>
-                                    )}
+                                                    : showPassword
+                                                        ? "text"
+                                                        : "password"
+                                            }
+                                            className="p-3 pr-11 text-base sm:text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 w-full"
+                                        />
+                                        {!isNumericInput && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowPassword(!showPassword)}
+                                                aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+                                                className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center focus:outline-none"
+                                            >
+                                                {showPassword ? (
+                                                    <AiOutlineEyeInvisible className="h-5 w-5 text-gray-500" />
+                                                ) : (
+                                                    <AiOutlineEye className="h-5 w-5 text-gray-500" />
+                                                )}
+                                            </button>
+                                        )}
+                                    </div>
                                 </div>
 
-                                <ReCAPTCHA
-                                    sitekey="6Lfcxy4qAAAAACy6hmLpVgTejZFZG3xGjn0xOVmd"
-                                    onChange={onChange}
-                                    className="flex justify-center"
-                                />
+                                <div className="flex justify-center w-full overflow-hidden">
+                                    <div className="origin-top scale-[0.8] sm:scale-100">
+                                        <ReCAPTCHA
+                                            sitekey="6Lfcxy4qAAAAACy6hmLpVgTejZFZG3xGjn0xOVmd"
+                                            onChange={onChange}
+                                        />
+                                    </div>
+                                </div>
 
                                 <Button
                                     onClick={onSignIn}
                                     disabled={!email || !password || loader || !isVerified}
-                                    className="w-full flex justify-center items-center bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white rounded-lg py-2.5 transition-all duration-200"
+                                    className="w-full min-h-[48px] px-4 flex justify-center items-center bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-base sm:text-sm rounded-lg py-2.5 transition-all duration-200"
                                 >
                                     {loader ? (
                                         <LoaderIcon className="animate-spin mr-2" />

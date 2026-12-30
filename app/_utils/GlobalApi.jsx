@@ -5,6 +5,7 @@ export const BASE_URL = "https://sb.pgrikabupatenjepara.com";
 
 const axiosClient = axios.create({
   baseURL: BASE_URL,
+  timeout: 30000,
   headers: {
     Accept: "application/json",
     "Content-Type": "application/json",
